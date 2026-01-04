@@ -1,0 +1,1159 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>عرض الصكوك الذكية - غوطي ادم</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* --- إعدادات النظام والألوان --- */
+        :root {
+            --primary: #06b6d4;      /* Cyan */
+            --secondary: #a855f7;    /* Purple */
+            --bg-dark: #0f172a;      /* Slate 900 */
+            --glass-bg: rgba(30, 41, 59, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --transition-speed: 1000ms;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--bg-dark);
+            color: white;
+            margin: 0; padding: 0;
+            height: 100vh; width: 100vw;
+            overflow: hidden;
+            perspective: 1500px;
+        }
+
+        #bg-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+        #presentation-container { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+
+        /* --- الشرائح (Slides) --- */
+        .slide {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: none; flex-direction: column; justify-content: center; align-items: center; padding: 20px;
+            backface-visibility: hidden; transform-style: preserve-3d;
+            transition: transform var(--transition-speed) cubic-bezier(0.645, 0.045, 0.355, 1), opacity var(--transition-speed);
+            opacity: 0; z-index: 1;
+        }
+        .slide.active { display: flex; opacity: 1; transform: translate3d(0, 0, 0); z-index: 10; }
+        .slide-content { transform-style: preserve-3d; transition: transform 0.1s ease-out; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; }
+
+        /* --- Animations & Symbols --- */
+        .float-symbol {
+            position: absolute; font-size: 4rem; opacity: 0.1; color: var(--primary); pointer-events: none; z-index: -1; filter: blur(2px);
+            animation: swim 10s ease-in-out infinite alternate;
+        }
+        @keyframes swim { 0% { transform: translate3d(0, 0, -50px) rotate(0deg); } 100% { transform: translate3d(20px, -40px, 50px) rotate(15deg); } }
+        .fs-1 { top: 10%; left: 10%; animation-delay: 0s; color: #a855f7; font-size: 6rem; }
+        .fs-2 { bottom: 15%; right: 10%; animation-delay: 1s; color: #22d3ee; font-size: 5rem; }
+        .fs-3 { top: 40%; left: 80%; animation-delay: 2s; color: #f472b6; font-size: 4rem; }
+        .fs-4 { top: 20%; right: 25%; animation-delay: 0.5s; color: #34d399; opacity: 0.05; font-size: 8rem; }
+        .fs-5 { bottom: 10%; left: 30%; animation-delay: 1.5s; color: #fbbf24; font-size: 3rem; }
+        .depth-front { z-index: 20; opacity: 0.4; filter: blur(0); transform: translateZ(100px); }
+        .depth-back { z-index: -1; opacity: 0.1; filter: blur(4px); transform: translateZ(-100px); }
+
+        /* --- Transitions --- */
+        .slide.rotate-out-right { display: flex; animation: rotateOutRight var(--transition-speed) forwards; }
+        .slide.rotate-in-left { display: flex; animation: rotateInLeft var(--transition-speed) forwards; }
+        .slide.rotate-out-left { display: flex; animation: rotateOutLeft var(--transition-speed) forwards; }
+        .slide.rotate-in-right { display: flex; animation: rotateInRight var(--transition-speed) forwards; }
+        .slide.zoom-out { display: flex; animation: zoomOut var(--transition-speed) forwards; }
+        .slide.zoom-in { display: flex; animation: zoomIn var(--transition-speed) forwards; }
+
+        @keyframes rotateOutRight { 0% { transform: translate3d(0, 0, 0) rotateY(0deg); opacity: 1; } 100% { transform: translate3d(50%, 0, -1000px) rotateY(-90deg); opacity: 0; } }
+        @keyframes rotateInLeft { 0% { transform: translate3d(-50%, 0, -1000px) rotateY(90deg); opacity: 0; } 100% { transform: translate3d(0, 0, 0) rotateY(0deg); opacity: 1; } }
+        @keyframes rotateOutLeft { 0% { transform: translate3d(0, 0, 0) rotateY(0deg); opacity: 1; } 100% { transform: translate3d(-50%, 0, -1000px) rotateY(90deg); opacity: 0; } }
+        @keyframes rotateInRight { 0% { transform: translate3d(50%, 0, -1000px) rotateY(-90deg); opacity: 0; } 100% { transform: translate3d(0, 0, 0) rotateY(0deg); opacity: 1; } }
+        @keyframes zoomOut { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.5) translateZ(-500px); } }
+        @keyframes zoomIn { 0% { opacity: 0; transform: scale(1.5) translateZ(500px); } 100% { opacity: 1; transform: scale(1) translateZ(0); } }
+
+        /* --- Components --- */
+        .glass { background: var(--glass-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--glass-border); box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5); border-radius: 20px; transform: translateZ(20px); transition: transform 0.3s ease, box-shadow 0.3s ease; }
+        .glass:hover { transform: translateZ(40px) scale(1.02); box-shadow: 0 15px 40px 0 rgba(6, 182, 212, 0.2); }
+        .cube-wrapper { width: 80px; height: 80px; perspective: 800px; margin: 0 auto 20px auto; transform: translateZ(50px); }
+        .cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; animation: spin 12s infinite linear; }
+        .face { position: absolute; width: 80px; height: 80px; background: rgba(6,182,212,0.15); border: 2px solid #06b6d4; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: white; box-shadow: 0 0 15px rgba(6,182,212,0.3); }
+        .f-front { transform: translateZ(40px); } .f-back { transform: rotateY(180deg) translateZ(40px); } .f-right { transform: rotateY(90deg) translateZ(40px); } .f-left { transform: rotateY(-90deg) translateZ(40px); } .f-top { transform: rotateX(90deg) translateZ(40px); } .f-bottom { transform: rotateX(-90deg) translateZ(40px); }
+        @keyframes spin { from { transform: rotateX(0) rotateY(0); } to { transform: rotateX(360deg) rotateY(360deg); } }
+        .custom-scroll::-webkit-scrollbar { width: 6px; } .custom-scroll::-webkit-scrollbar-thumb { background: #06b6d4; border-radius: 3px; }
+        .controls { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateZ(100px); z-index: 50; display: flex; gap: 20px; align-items: center; background: rgba(15,23,42,0.8); border: 1px solid rgba(255,255,255,0.2); padding: 10px 20px; border-radius: 50px; backdrop-filter: blur(5px); }
+        .return-btn { position: absolute; bottom: 40px; right: 40px; background: rgba(15, 23, 42, 0.8); border: 1px solid var(--primary); color: var(--primary); padding: 12px 25px; border-radius: 30px; cursor: pointer; z-index: 100; backdrop-filter: blur(5px); transition: all 0.3s; transform: translateZ(60px); display: flex; align-items: center; gap: 10px; font-weight: bold; box-shadow: 0 0 15px rgba(6, 182, 212, 0.3); }
+        .return-btn:hover { background: var(--primary); color: #0f172a; transform: translateZ(70px) scale(1.1); box-shadow: 0 0 30px var(--primary); }
+
+        /* --- STYLES FOR SLIDE 3 (Structure) --- */
+        .structure-container { display: flex; gap: 20px; justify-content: center; align-items: center; width: 100%; perspective: 1200px; flex-wrap: wrap; max-width: 1200px; }
+        .structure-card { width: 200px; height: 320px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 15px; display: flex; flex-direction: column; justify-content: space-between; padding: 20px; transform-style: preserve-3d; cursor: pointer; transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1); box-shadow: 0 10px 20px rgba(0,0,0,0.5); position: relative; overflow: hidden; }
+        .structure-card:nth-child(1) { transform: rotateY(20deg) translateZ(-50px); border-top: 4px solid #22d3ee; }
+        .structure-card:nth-child(2) { transform: rotateY(10deg) translateZ(-25px); border-top: 4px solid #a855f7; }
+        .structure-card:nth-child(3) { transform: rotateY(0deg) translateZ(0); border-top: 4px solid #4ade80; }
+        .structure-card:nth-child(4) { transform: rotateY(-10deg) translateZ(-25px); border-top: 4px solid #fbbf24; }
+        .structure-card:nth-child(5) { transform: rotateY(-20deg) translateZ(-50px); border-top: 4px solid #f87171; }
+        .structure-card:hover { transform: rotateY(0) translateZ(80px) scale(1.1); z-index: 50; background: rgba(30, 41, 59, 0.95); box-shadow: 0 0 30px var(--hover-color); }
+        .structure-card h3 { font-size: 1.1rem; font-weight: bold; color: white; margin-bottom: 10px; }
+        .structure-card p { font-size: 0.8rem; color: #94a3b8; line-height: 1.4; }
+        .structure-card .icon-box { font-size: 2.5rem; margin-bottom: auto; margin-top: 10px; transition: transform 0.3s; }
+        .structure-card:hover .icon-box { transform: scale(1.2) rotateY(180deg); }
+        .structure-card .btn-jump { margin-top: 15px; padding: 8px; border-radius: 8px; font-size: 0.8rem; font-weight: bold; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; gap: 5px; }
+        .structure-card:hover .btn-jump { background: var(--hover-color); color: #0f172a; }
+
+        /* --- STYLES FOR SLIDE 5 (Characteristics Triptych) --- */
+        .tri-stage { display: flex; justify-content: center; align-items: stretch; gap: 25px; width: 95%; max-width: 1300px; height: 75vh; perspective: 1500px; padding: 10px; }
+        .tri-panel { flex: 1; display: flex; flex-direction: column; background: var(--glass-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); border-top: 4px solid var(--panel-color); border-radius: 15px; padding: 25px; position: relative; transition: all 0.6s cubic-bezier(0.25, 0.8, 0.25, 1); transform-style: preserve-3d; cursor: pointer; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .tri-panel:nth-child(1) { transform: rotateY(15deg) translateZ(-50px); } .tri-panel:nth-child(2) { transform: translateZ(0); z-index: 10; } .tri-panel:nth-child(3) { transform: rotateY(-15deg) translateZ(-50px); }
+        .tri-panel:hover { flex: 1.5; transform: rotateY(0) translateZ(80px) scale(1.05); z-index: 100; background: rgba(15, 23, 42, 0.95); border-color: var(--panel-color); box-shadow: 0 0 50px rgba(0,0,0,0.8), 0 0 20px var(--panel-color); }
+        .tri-stage:hover .tri-panel:not(:hover) { opacity: 0.5; filter: blur(2px); transform: scale(0.95); }
+        .tri-header { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px; }
+        .tri-icon { font-size: 2.5rem; color: var(--panel-color); background: rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .tri-title h3 { margin: 0; font-size: 1.4rem; color: white; font-weight: bold; }
+        .tri-title span { font-size: 0.85rem; color: var(--panel-color); font-weight: normal; }
+        .tri-content { overflow-y: auto; padding-right: 10px; flex-grow: 1; }
+        .tri-content::-webkit-scrollbar { width: 5px; } .tri-content::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); } .tri-content::-webkit-scrollbar-thumb { background: var(--panel-color); border-radius: 10px; }
+        .tri-item { margin-bottom: 20px; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 10px; border-right: 3px solid var(--panel-color); transition: background 0.3s; }
+        .tri-panel:hover .tri-item:hover { background: rgba(255,255,255,0.05); }
+        .tri-item h4 { color: var(--panel-color); font-size: 1.1rem; margin: 0 0 10px 0; display: flex; align-items: center; gap: 8px; }
+        .tri-item p { font-size: 0.95rem; color: #cbd5e1; line-height: 1.7; margin: 0; text-align: justify; }
+        .panel-org { --panel-color: #a855f7; } .panel-fin { --panel-color: #facc15; } .panel-ops { --panel-color: #22d3ee; }
+
+        /* --- STYLES FOR SLIDE 6 (The Financing Wall) --- */
+        .wall-stage { display: flex; gap: 40px; width: 100%; height: 70vh; justify-content: center; align-items: center; perspective: 1200px; padding: 20px; }
+        .wall-block { width: 45%; height: 100%; background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95)); border: 1px solid rgba(255,255,255,0.1); border-top: 5px solid var(--wall-color); border-radius: 20px; display: flex; flex-direction: column; transition: all 0.7s cubic-bezier(0.19, 1, 0.22, 1); transform-style: preserve-3d; overflow: hidden; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .wall-block:nth-child(1) { transform: rotateY(10deg) translateZ(0); --wall-color: #ef4444; } 
+        .wall-block:nth-child(2) { transform: rotateY(-10deg) translateZ(0); --wall-color: #f97316; } 
+        .wall-block:hover { transform: rotateY(0) translateZ(50px) scale(1.05); z-index: 100; box-shadow: 0 0 60px rgba(239, 68, 68, 0.2); }
+        .wall-header { padding: 30px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.1); z-index: 2; position: relative; background: rgba(0,0,0,0.2); }
+        .wall-icon { font-size: 3.5rem; color: var(--wall-color); margin-bottom: 15px; }
+        .wall-title { font-size: 1.8rem; font-weight: bold; color: white; margin: 0; }
+        .wall-content { padding: 30px; overflow-y: auto; z-index: 2; position: relative; opacity: 0.8; transition: opacity 0.3s; flex-grow: 1; }
+        .wall-block:hover .wall-content { opacity: 1; }
+        .wall-content::-webkit-scrollbar { width: 5px; } .wall-content::-webkit-scrollbar-thumb { background: var(--wall-color); border-radius: 5px; }
+        .detail-item { margin-bottom: 25px; padding-right: 15px; border-right: 2px solid rgba(255,255,255,0.1); }
+        .detail-item h4 { color: var(--wall-color); font-size: 1.2rem; font-weight: bold; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+        .detail-item p { font-size: 0.95rem; line-height: 1.6; color: #e2e8f0; text-align: justify; }
+        .wall-bg-icon { position: absolute; bottom: -50px; left: -50px; font-size: 15rem; color: var(--wall-color); opacity: 0.03; transition: all 0.7s; z-index: 1; pointer-events: none; }
+
+        /* --- STYLES FOR SLIDE 7 (The Firewall Breach) --- */
+        .cyber-stage { position: relative; width: 100%; height: 75vh; display: flex; justify-content: center; align-items: center; perspective: 1500px; overflow: visible; }
+        .cyber-pipe { position: absolute; top: 50%; left: 10%; right: 10%; height: 6px; background: rgba(255,255,255,0.05); transform: translateZ(-100px); border-top: 1px dashed rgba(239,68,68,0.3); border-bottom: 1px dashed rgba(239,68,68,0.3); }
+        .entity-box { position: absolute; width: 240px; height: 320px; top: 50%; margin-top: -160px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255,255,255,0.15); border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); display: flex; flex-direction: column; overflow: hidden; transform-style: preserve-3d; transition: transform 0.5s; }
+        .entity-box:hover { transform: scale(1.05) translateZ(20px); }
+        .bank-box { left: 5%; border-right: 4px solid #94a3b8; } .sme-box { right: 5%; border-left: 4px solid #06b6d4; }
+        .entity-visual { height: 65%; width: 100%; position: relative; overflow: hidden; }
+        .entity-visual img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s; filter: grayscale(30%); }
+        .entity-box:hover .entity-visual img { transform: scale(1.1); filter: grayscale(0%); }
+        .entity-info { height: 35%; display: flex; flex-direction: column; justify-content: center; align-items: center; background: linear-gradient(to bottom, rgba(15,23,42,1), rgba(30,41,59,1)); z-index: 2; padding: 10px; text-align: center; }
+        .entity-name { font-weight: 900; font-size: 1.3rem; color: white; margin-bottom: 5px; }
+        .entity-status { font-size: 0.85rem; padding: 4px 12px; border-radius: 20px; background: rgba(255,255,255,0.1); color: #cbd5e1; }
+        .firewall-container { display: flex; gap: 40px; z-index: 50; perspective: 1000px; }
+        .firewall { width: 200px; height: 280px; position: relative; transform-style: preserve-3d; cursor: pointer; transition: all 0.5s cubic-bezier(0.25, 0.8, 0.25, 1); animation: float-wall 4s ease-in-out infinite; }
+        .fw-2 { animation-delay: 1s; } .fw-3 { animation-delay: 2s; }
+        @keyframes float-wall { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        .fw-content { position: absolute; inset: 0; background: rgba(239, 68, 68, 0.1); backdrop-filter: blur(8px); border: 2px solid rgba(239, 68, 68, 0.5); border-radius: 15px; box-shadow: 0 0 20px rgba(239, 68, 68, 0.2); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; overflow: hidden; transition: all 0.4s; }
+        .fw-img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.7; mix-blend-mode: luminosity; transition: opacity 0.3s; }
+        .fw-label { position: relative; z-index: 2; margin-bottom: 20px; background: #ef4444; color: white; padding: 8px 20px; border-radius: 30px; font-weight: bold; font-size: 1rem; box-shadow: 0 5px 15px rgba(0,0,0,0.5); transition: transform 0.3s, opacity 0.3s; }
+        .firewall:hover { transform: scale(1.2) translateY(-20px) !important; z-index: 100; animation-play-state: paused; }
+        .firewall:hover .fw-content { background: #ffffff; border-color: white; box-shadow: 0 20px 60px rgba(0,0,0,0.8); }
+        .firewall:hover .fw-img { opacity: 0; } .firewall:hover .fw-label { opacity: 0; transform: translateY(20px); }
+        .fw-text-layer { position: absolute; inset: 0; padding: 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; opacity: 0; transform: scale(0.9); transition: all 0.3s 0.1s; }
+        .firewall:hover .fw-text-layer { opacity: 1; transform: scale(1); }
+        .info-head-black { color: #000000; font-size: 1.4rem; font-weight: 900; margin-bottom: 10px; text-transform: uppercase; border-bottom: 3px solid #ef4444; padding-bottom: 5px; width: 100%; }
+        .info-body-black { color: #1f2937; font-size: 0.95rem; font-weight: 700; line-height: 1.5; }
+        .broken-link-icon { font-size: 3rem; color: #ef4444; margin-bottom: 10px; }
+
+        /* --- STYLES FOR SLIDE 8 (The Islamic Solution Engine) --- */
+        .islamic-solution-stage { display: flex; gap: 30px; width: 100%; height: 75vh; perspective: 1500px; justify-content: center; align-items: stretch; padding: 20px; }
+        
+        /* Column 1: Principles (The Pillars) */
+        .principles-col { width: 30%; display: flex; flex-direction: column; gap: 20px; justify-content: center; }
+        .principle-card { flex: 1; background: rgba(6, 78, 59, 0.85); border: 1px solid #34d399; border-radius: 15px; padding: 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; transition: all 0.4s; position: relative; overflow: hidden; backdrop-filter: blur(5px); }
+        .principle-card:hover { transform: scale(1.05) translateZ(30px); background: rgba(16, 185, 129, 0.9); z-index: 10; box-shadow: 0 0 30px rgba(52, 211, 153, 0.4); }
+        .p-icon { font-size: 3rem; color: #34d399; margin-bottom: 15px; transition: transform 0.5s; }
+        .principle-card:hover .p-icon { transform: rotateY(180deg) scale(1.2); color: white; }
+        .p-title { font-size: 1.2rem; font-weight: bold; color: white; margin-bottom: 10px; border-bottom: 2px solid rgba(255,255,255,0.2); width: 100%; padding-bottom: 5px; }
+        .p-desc { font-size: 0.85rem; color: #d1fae5; line-height: 1.5; }
+
+        /* Column 2: Modes (The Golden Gears) */
+        .modes-col { width: 40%; display: flex; flex-direction: column; gap: 15px; justify-content: center; perspective: 1000px; }
+        .mode-block { height: 120px; background: linear-gradient(135deg, rgba(251, 191, 36, 0.1), rgba(217, 119, 6, 0.1)); border: 1px solid #fbbf24; border-radius: 15px; display: flex; align-items: center; padding: 0 20px; transition: all 0.5s cubic-bezier(0.25, 0.8, 0.25, 1); cursor: pointer; transform-style: preserve-3d; position: relative; }
+        .mode-block:nth-child(2) { margin-left: 20px; } /* Offset visual */
+        
+        .mode-block:hover { height: 200px; background: rgba(251, 191, 36, 0.95); transform: translateZ(50px); z-index: 20; box-shadow: 0 10px 40px rgba(251, 191, 36, 0.3); }
+        
+        .mode-icon { font-size: 2.5rem; color: #fbbf24; width: 60px; text-align: center; transition: color 0.3s; }
+        .mode-block:hover .mode-icon { color: #0f172a; }
+        
+        .mode-content { flex-grow: 1; padding-right: 20px; }
+        .mode-head { font-size: 1.2rem; font-weight: bold; color: #fbbf24; margin-bottom: 5px; transition: color 0.3s; }
+        .mode-block:hover .mode-head { color: #0f172a; font-size: 1.4rem; }
+        
+        .mode-text { font-size: 0.8rem; color: #fde68a; opacity: 0.8; height: 0; overflow: hidden; transition: all 0.5s; line-height: 1.4; }
+        .mode-block:hover .mode-text { height: auto; opacity: 1; color: #451a03; margin-top: 10px; font-weight: 600; }
+
+        /* Column 3: Challenges (The Hurdles) */
+        .challenges-col { width: 25%; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.1); border-radius: 15px; padding: 20px; overflow-y: auto; position: relative; }
+        .ch-header { font-size: 1.2rem; font-weight: bold; color: #f87171; text-align: center; border-bottom: 2px solid #ef4444; padding-bottom: 10px; margin-bottom: 15px; }
+        .ch-list { list-style: none; padding: 0; margin: 0; }
+        .ch-item { margin-bottom: 15px; padding: 10px; background: rgba(239, 68, 68, 0.1); border-right: 3px solid #ef4444; border-radius: 5px; font-size: 0.85rem; color: #fca5a5; transition: transform 0.3s; }
+        .ch-item:hover { transform: translateX(-5px); background: rgba(239, 68, 68, 0.2); color: white; }
+
+        @media (max-width: 768px) {
+            .islamic-solution-stage { flex-direction: column; height: auto; gap: 30px; }
+            .principles-col, .modes-col, .challenges-col { width: 100%; }
+            .principle-card { min-height: 150px; }
+            .mode-block:nth-child(2) { margin-left: 0; }
+            .mode-block:hover { height: auto; padding: 20px; }
+        }
+
+        /* --- SLIDE 8 (Ecosystem) --- */
+        .scene-container { perspective: 1200px; width: 100%; height: 80vh; display: flex; justify-content: center; align-items: center; position: relative; }
+        .ecosystem-plane { position: relative; width: 800px; height: 500px; transform-style: preserve-3d; transform: rotateX(25deg); transition: transform 0.2s ease-out; }
+        .floor-grid { position: absolute; inset: -20%; transform: translateZ(-50px); background: linear-gradient(rgba(6,182,212,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.1) 1px, transparent 1px); background-size: 50px 50px; mask-image: radial-gradient(circle, black 30%, transparent 70%); -webkit-mask-image: radial-gradient(circle, black 30%, transparent 70%); pointer-events: none; }
+        .eco-node { position: absolute; width: 180px; padding: 15px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 15px; text-align: center; transform-style: preserve-3d; cursor: pointer; transition: all 0.4s; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        @keyframes float-node { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -15px, 10px); } }
+        .eco-node:hover { background: rgba(30, 41, 59, 0.95); box-shadow: 0 0 30px var(--node-glow); transform: translateZ(60px) scale(1.1) !important; z-index: 100; border-color: var(--node-color); }
+        .eco-node i { font-size: 2.5rem; margin-bottom: 10px; display: block; color: var(--node-color); text-shadow: 0 5px 15px var(--node-glow); }
+        .node-center { top: 50%; left: 50%; width: 220px; margin-left: -110px; margin-top: -80px; --node-color: #22d3ee; --node-glow: rgba(34, 211, 238, 0.4); border: 2px solid #22d3ee; z-index: 10; animation: float-node 6s ease-in-out infinite; }
+        .node-top { top: -10%; left: 50%; margin-left: -90px; --node-color: #4ade80; --node-glow: rgba(74, 222, 128, 0.4); animation: float-node 5s ease-in-out infinite 0.5s; }
+        .node-right-top { top: 20%; right: -5%; --node-color: #a855f7; --node-glow: rgba(168, 85, 247, 0.4); animation: float-node 7s ease-in-out infinite 1s; }
+        .node-right-bottom { bottom: 10%; right: -5%; --node-color: #ec4899; --node-glow: rgba(236, 72, 153, 0.4); animation: float-node 6s ease-in-out infinite 1.5s; }
+        .node-left-top { top: 20%; left: -5%; --node-color: #60a5fa; --node-glow: rgba(96, 165, 250, 0.4); animation: float-node 5.5s ease-in-out infinite 2s; }
+        .node-left-bottom { bottom: 10%; left: -5%; --node-color: #facc15; --node-glow: rgba(250, 204, 21, 0.4); animation: float-node 6.5s ease-in-out infinite 2.5s; }
+        .connections-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; transform: translateZ(-10px); overflow: visible; }
+        .connection-line { fill: none; stroke: rgba(255, 255, 255, 0.1); stroke-width: 2; }
+        .connection-pulse { fill: none; stroke: var(--primary); stroke-width: 3; stroke-dasharray: 10 200; stroke-linecap: round; animation: dash 3s linear infinite; filter: drop-shadow(0 0 5px var(--primary)); opacity: 0.8; }
+        @keyframes dash { to { stroke-dashoffset: -210; } }
+
+        /* --- SLIDE 9 STYLES (Pipeline) --- */
+        .workflow-plane { position: relative; width: 900px; height: 500px; transform-style: preserve-3d; transform: rotateX(20deg) rotateY(10deg); transition: transform 0.2s ease-out; }
+        .step-card { position: absolute; width: 220px; height: 140px; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(8px); border-radius: 12px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; transform-style: preserve-3d; transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .step-card:hover { background: rgba(6, 182, 212, 0.15); border-color: var(--step-color); transform: translateZ(50px) scale(1.1); box-shadow: 0 20px 40px rgba(0,0,0,0.5), 0 0 20px var(--step-glow); z-index: 50; }
+        .step-badge { position: absolute; top: -15px; right: -15px; width: 40px; height: 40px; border-radius: 50%; background: var(--bg-dark); border: 2px solid var(--step-color); color: var(--step-color); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.2rem; transform: translateZ(30px); box-shadow: 0 5px 10px rgba(0,0,0,0.3); }
+        .step-icon { font-size: 2.5rem; color: var(--step-color); margin-bottom: 10px; transform: translateZ(20px); transition: transform 0.3s; }
+        .step-card:hover .step-icon { transform: translateZ(40px) rotateY(180deg); }
+        .step-title { color: white; font-weight: bold; font-size: 1.1rem; transform: translateZ(10px); }
+        .step-desc { font-size: 0.75rem; color: #94a3b8; margin-top: 5px; transform: translateZ(10px); opacity: 0.8; }
+        .step-1 { top: 10%; left: 5%; --step-color: #22d3ee; --step-glow: rgba(34,211,238,0.4); animation: float-step 4s ease-in-out infinite; }
+        .step-2 { top: 10%; left: 38%; --step-color: #818cf8; --step-glow: rgba(129,140,248,0.4); animation: float-step 4s ease-in-out infinite 0.5s; }
+        .step-3 { top: 10%; left: 71%; --step-color: #a855f7; --step-glow: rgba(168,85,247,0.4); animation: float-step 4s ease-in-out infinite 1s; }
+        .step-4 { top: 60%; left: 71%; --step-color: #f472b6; --step-glow: rgba(244,114,182,0.4); animation: float-step 4s ease-in-out infinite 1.5s; }
+        .step-5 { top: 60%; left: 38%; --step-color: #fbbf24; --step-glow: rgba(251,191,36,0.4); animation: float-step 4s ease-in-out infinite 2s; }
+        .step-6 { top: 60%; left: 5%; --step-color: #34d399; --step-glow: rgba(52,211,153,0.4); animation: float-step 4s ease-in-out infinite 2.5s; }
+        @keyframes float-step { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        .pipeline-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; transform: translateZ(-20px); filter: drop-shadow(0 0 10px rgba(6,182,212,0.3)); }
+        .pipe-path { fill: none; stroke: rgba(255,255,255,0.05); stroke-width: 15; stroke-linecap: round; }
+        .pipe-core { fill: none; stroke: rgba(6,182,212,0.5); stroke-width: 2; stroke-dasharray: 10 10; animation: flow 30s linear infinite; }
+        .data-packet { offset-path: path("M 115 80 L 760 80 L 760 330 L 115 330"); offset-distance: 0%; animation: packet-travel 6s linear infinite; }
+        .packet-glow { fill: white; filter: drop-shadow(0 0 10px #22d3ee); }
+        @keyframes packet-travel { 0% { offset-distance: 0%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+
+        /* --- SLIDE 7 STYLES (Evolution Bridge) --- */
+        .comparison-stage { width: 100%; max-width: 1000px; perspective: 1000px; display: flex; flex-direction: column; gap: 25px; }
+        .comp-row { display: flex; align-items: stretch; justify-content: center; height: 100px; width: 100%; transform-style: preserve-3d; transition: all 0.5s cubic-bezier(0.25, 0.8, 0.25, 1); position: relative; }
+        .comp-row:hover { transform: scale(1.05) translateZ(50px); }
+        .side-block { flex: 1; display: flex; align-items: center; padding: 0 20px; position: relative; transition: all 0.4s; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.05); }
+        .side-left { border-radius: 0 20px 20px 0; justify-content: flex-end; text-align: left; border-right: 4px solid #64748b; margin-right: 10px; transform: rotateY(5deg); transform-origin: right center; }
+        .side-left .text-content { opacity: 0.6; transition: opacity 0.3s; }
+        .side-right { border-radius: 20px 0 0 20px; justify-content: flex-start; text-align: right; border-left: 4px solid var(--primary); margin-left: 10px; transform: rotateY(-5deg); transform-origin: left center; background: rgba(6, 182, 212, 0.1); }
+        .pivot-point { width: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #1e293b; border: 2px solid var(--primary); border-radius: 15px; transform: translateZ(20px); z-index: 10; box-shadow: 0 0 15px rgba(6, 182, 212, 0.2); transition: all 0.4s; }
+        .pivot-point h4 { font-size: 0.9rem; font-weight: bold; color: white; margin-top: 5px; }
+        .pivot-point i { font-size: 1.5rem; color: var(--primary); }
+        .comp-row:hover .side-left { background: rgba(239, 68, 68, 0.1); border-right-color: #ef4444; transform: rotateY(15deg) translateX(-20px); }
+        .comp-row:hover .side-left .text-content { opacity: 1; color: #fca5a5; }
+        .comp-row:hover .side-right { background: rgba(6, 182, 212, 0.3); border-left-color: #22d3ee; transform: rotateY(-15deg) translateX(20px); box-shadow: 0 0 30px rgba(6,182,212,0.3); }
+        .comp-row:hover .side-right .text-content { font-weight: bold; color: #fff; text-shadow: 0 0 10px var(--primary); }
+        .comp-row:hover .pivot-point { background: var(--primary); border-color: white; transform: translateZ(60px) scale(1.1); box-shadow: 0 0 30px var(--primary); }
+        .comp-row:hover .pivot-point i, .comp-row:hover .pivot-point h4 { color: #0f172a; }
+        .side-icon { font-size: 1.5rem; margin: 0 15px; opacity: 0.5; }
+        .comp-row:hover .side-icon { opacity: 1; transform: scale(1.2); }
+
+        @media (max-width: 768px) {
+            .workflow-plane { transform: none !important; width: 100%; height: auto; display: flex; flex-direction: column; gap: 15px; padding-bottom: 80px; }
+            .step-card { position: relative; top: auto !important; left: auto !important; width: 90%; margin: 0 auto; height: 100px; flex-direction: row; padding: 0 20px; text-align: right; gap: 15px; animation: none !important; }
+            .step-badge { left: -10px; right: auto; top: -10px; }
+            .step-icon { margin-bottom: 0; transform: none !important; font-size: 2rem; }
+            .pipeline-svg { display: none; }
+            .comp-row { flex-direction: column; height: auto; margin-bottom: 20px; }
+            .side-block { width: 100%; padding: 10px; text-align: center; justify-content: center; }
+            .pivot-point { width: 100%; margin: 5px 0; }
+            .structure-container { flex-direction: column; height: 70vh; overflow-y: scroll; flex-wrap: nowrap; align-items: center; }
+            .structure-card { width: 90%; height: 150px; flex-direction: row; align-items: center; margin-bottom: 15px; transform: none !important; }
+            .return-btn { bottom: 80px; right: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <div id="presentation-container">
+
+        <!-- الشريحة 1: الغلاف (Index 0) -->
+        <div class="slide active">
+            <div class="slide-content">
+                <i class="fas fa-network-wired float-symbol fs-1 depth-back"></i>
+                <i class="fas fa-cube float-symbol fs-2 depth-front"></i>
+                <i class="fas fa-coins float-symbol fs-3 depth-back"></i>
+                <div class="cube-wrapper">
+                    <div class="cube">
+                        <div class="face f-front"><i class="fas fa-kaaba"></i></div>
+                        <div class="face f-back"><i class="fas fa-code"></i></div>
+                        <div class="face f-right"><i class="fas fa-coins"></i></div>
+                        <div class="face f-left"><i class="fas fa-chart-line"></i></div>
+                        <div class="face f-top"><i class="fas fa-link"></i></div>
+                        <div class="face f-bottom"><i class="fas fa-leaf"></i></div>
+                    </div>
+                </div>
+                <h2 class="text-gray-400 mb-2">المدرسة الوطنية العليا للعلوم الإسلامية - دار القرآن</h2>
+                <h1 class="text-4xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-400 mb-6 text-center leading-tight">
+                    دور الصكوك الذكية في تمويل<br>المؤسسات الصغيرة والمتوسطة
+                    <span class="block text-2xl md:text-3xl mt-4 text-gray-200 font-bold">الفرص والتحديات في ضوء تجارب دولية رائدة</span>
+                </h1>
+                <div class="glass p-6 text-center w-full max-w-lg">
+                    <div class="flex justify-between border-b border-gray-600 pb-2 mb-2"><span class="text-gray-400">الطالب:</span><span class="font-bold text-cyan-400">غوطي ادم</span></div>
+                    <div class="flex justify-between border-b border-gray-600 pb-2 mb-2"><span class="text-gray-400">التخصص:</span><span class="font-bold">الأسواق المالية الإسلامية</span></div>
+                    <div class="flex justify-between"><span class="text-gray-400">السنة:</span><span class="font-bold">2025 / 2026</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- الشريحة 2: المقدمة (Index 1) -->
+        <div class="slide">
+            <div class="slide-content">
+                <i class="fas fa-question float-symbol fs-1 depth-front"></i>
+                <i class="fas fa-search float-symbol fs-4 depth-back"></i>
+                <h2 class="text-3xl font-bold mb-8 text-cyan-400 border-b-2 border-cyan-400 pb-2 px-8">مقدمة</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl w-full">
+                    <div class="glass p-8">
+                        <h3 class="text-xl font-bold text-purple-400 mb-4"><i class="fas fa-book-open ml-2"></i>تمهيد</h3>
+                        <p class="text-lg leading-loose text-gray-200 text-justify">تعد المؤسسات الناشئة العصب الحيوي للاقتصاد الجديد، إلا أنها تواجه تحديات تمويلية هيكلية. يهدف البحث إلى تسليط الضوء على <strong class="text-cyan-400">الصكوك الذكية</strong> كأداة مالية مبتكرة تجمع بين أصالة التمويل الإسلامي وكفاءة تقنية البلوك تشين.</p>
+                    </div>
+                    <div class="glass p-8 border border-red-500/30">
+                        <h3 class="text-xl font-bold text-red-400 mb-4"><i class="fas fa-question-circle ml-2"></i>الإشكالية</h3>
+                        <p class="text-xl font-bold leading-relaxed text-center py-4">كيف تساهم الصكوك الذكية في ردم الفجوة التمويلية للمؤسسات الناشئة في الأسواق المالية الإسلامية؟</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- الشريحة 3: هيكل الدراسة (Hub) (Index 2) -->
+        <div class="slide">
+            <div class="slide-content">
+                <h2 class="text-4xl font-bold mb-10 text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-400">هيكل الدراسة</h2>
+                <div class="structure-container">
+                    <div class="structure-card" onclick="jumpToSlide(3)" style="--hover-color: #22d3ee;"><div class="icon-box text-cyan-400"><i class="fas fa-microchip"></i></div><div><h3>المبحث الأول</h3><p>المتغيرات الأساسية: المؤسسات الناشئة، الفجوة التمويلية، والعقود الذكية.</p></div><div class="btn-jump">انتقال <i class="fas fa-arrow-left"></i></div></div>
+                    
+                    <!-- تم تعديل الروابط أدناه لتناسب الترتيب الجديد (بعد إضافة الشريحة 12 + 1) -->
+                    <div class="structure-card" onclick="jumpToSlide(13)" style="--hover-color: #a855f7;"><div class="icon-box text-purple-400"><i class="fas fa-project-diagram"></i></div><div><h3>المبحث الثاني</h3><p>النظام البيئي (Ecosystem) ومراحل إصدار الصكوك الذكية.</p></div><div class="btn-jump">انتقال <i class="fas fa-arrow-left"></i></div></div>
+                    <div class="structure-card" onclick="jumpToSlide(15)" style="--hover-color: #4ade80;"><div class="icon-box text-green-400"><i class="fas fa-globe-asia"></i></div><div><h3>المبحث الثالث</h3><p>التجارب الرائدة: Blossom Finance (إندونيسيا) و منصة Wethaq.</p></div><div class="btn-jump">انتقال <i class="fas fa-arrow-left"></i></div></div>
+                    <div class="structure-card" onclick="jumpToSlide(17)" style="--hover-color: #fbbf24;"><div class="icon-box text-yellow-400"><i class="fas fa-chart-pie"></i></div><div><h3>المبحث الرابع</h3><p>التحليل الرباعي (SWOT) لواقع الصكوك الذكية في البيئة الجزائرية.</p></div><div class="btn-jump">انتقال <i class="fas fa-arrow-left"></i></div></div>
+                    <div class="structure-card" onclick="jumpToSlide(18)" style="--hover-color: #f87171;"><div class="icon-box text-red-400"><i class="fas fa-flag-checkered"></i></div><div><h3>الخاتمة</h3><p>الاستنتاجات النهائية والتوصيات المقترحة.</p></div><div class="btn-jump">انتقال <i class="fas fa-arrow-left"></i></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- الشريحة 4: تعريف المؤسسات (Index 3) -->
+        <div class="slide">
+            <div class="slide-content">
+                <i class="fas fa-building float-symbol fs-2 depth-front" style="color: #f472b6;"></i>
+                <i class="fas fa-globe float-symbol fs-5 depth-back"></i>
+                <h2 class="text-4xl font-bold mb-4">تعريف المؤسسات الصغيرة والمتوسطة (SMEs)</h2>
+                <div class="glass p-4 mb-4 text-center w-full max-w-5xl rounded-xl">
+                    <p class="text-lg text-gray-200">تُعدّ المؤسسات الصغيرة والمتوسطة من أكثر المفاهيم الاقتصادية تداولًا، غير أنّها من أكثرها غموضًا نسبيًا نظرًا لاختلاف البيئات الاقتصادية.</p>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-6xl h-[60vh] overflow-y-auto custom-scroll pr-2">
+                    <div class="space-y-4">
+                        <div class="bg-slate-800/80 p-5 rounded-xl border-r-4 border-blue-500 hover:bg-slate-700/50 transition">
+                            <h3 class="font-bold text-xl text-blue-400 mb-2"><i class="fas fa-globe-americas ml-2"></i>1. تعريف البنك الدولي</h3>
+                            <p class="text-sm text-gray-300 mb-2">يعتمد على معايير كمية مركبة (العمال، رقم الأعمال، الأصول):</p>
+                            <ul class="list-disc list-inside text-sm text-gray-400 space-y-1">
+                                <li><strong>مصغرة:</strong> أقل من 10 عمال.</li>
+                                <li><strong>صغيرة:</strong> 10 - 50 عاملًا.</li>
+                                <li><strong>متوسطة:</strong> 50 - 300 عاملًا.</li>
+                            </ul>
+                            <p class="text-xs text-gray-500 mt-2 italic">* يركز على قابلية الحصول على التمويل.</p>
+                        </div>
+                        <div class="bg-slate-800/80 p-5 rounded-xl border-r-4 border-purple-500 hover:bg-slate-700/50 transition">
+                            <h3 class="font-bold text-xl text-purple-400 mb-2"><i class="fas fa-chart-line ml-2"></i>2. تعريف (OECD)</h3>
+                            <p class="text-sm text-gray-300 mb-2">يركز على عدد العمال كمعيار أساسي:</p>
+                            <div class="flex gap-2 mt-2">
+                                <span class="bg-purple-900/50 px-2 py-1 rounded text-xs text-purple-200 border border-purple-500/30">صغيرة: < 50 عامل</span>
+                                <span class="bg-purple-900/50 px-2 py-1 rounded text-xs text-purple-200 border border-purple-500/30">متوسطة: 50-249 عامل</span>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-2 italic">* يُستخدم في دراسات الابتكار والرقمنة.</p>
+                        </div>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="bg-slate-800/80 p-5 rounded-xl border-r-4 border-green-500 h-full hover:bg-slate-700/50 transition">
+                            <h3 class="font-bold text-xl text-green-400 mb-3"><i class="fas fa-flag ml-2"></i>ثالثًا: الإطار التشريعي الجزائري</h3>
+                            <p class="text-sm text-gray-300 mb-4">يعتمد المشرع الجزائري على 3 معايير: العمال، رقم الأعمال، وإجمالي الحصيلة.</p>
+                            <div class="space-y-3">
+                                <div class="bg-black/20 p-3 rounded-lg border border-green-500/20">
+                                    <h4 class="font-bold text-green-300 text-sm">أ. المؤسسات المصغرة (1-9 عمال)</h4>
+                                    <p class="text-xs text-gray-400">غالبًا ذات طابع عائلي وتعتمد على التمويل الذاتي.</p>
+                                </div>
+                                <div class="bg-black/20 p-3 rounded-lg border border-green-500/20">
+                                    <h4 class="font-bold text-green-300 text-sm">ب. المؤسسات الصغيرة (10-49 عاملًا)</h4>
+                                    <p class="text-xs text-gray-400">تنظيم إداري أوضح، حلقة وصل بين الرسمي وغير الرسمي.</p>
+                                </div>
+                                <div class="bg-black/20 p-3 rounded-lg border border-green-500/20">
+                                    <h4 class="font-bold text-green-300 text-sm">ج. المؤسسات المتوسطة (50-250 عاملًا)</h4>
+                                    <p class="text-xs text-gray-400">هيكلة مالية واضحة وقدرة أكبر على تبني التمويل المبتكر.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- الشريحة 5: الخصائص بتفصيل كامل (Index 4) -->
+        <div class="slide">
+            <div class="slide-content">
+                <i class="fas fa-fingerprint float-symbol fs-1 depth-back"></i>
+                <h2 class="text-3xl font-bold mb-6 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 tracking-wider">الخصائص الهيكلية للمؤسسات الصغيرة والمتوسطة</h2>
+                
+                <div class="tri-stage">
+                    
+                    <!-- Panel 1: Organizational -->
+                    <div class="tri-panel panel-org">
+                        <div class="tri-header">
+                            <div class="tri-icon"><i class="fas fa-sitemap"></i></div>
+                            <div class="tri-title">
+                                <h3>الخصائص التنظيمية</h3>
+                                <span>الهيكل والقرار</span>
+                            </div>
+                        </div>
+                        <div class="tri-content">
+                            <div class="tri-item">
+                                <h4><i class="fas fa-circle"></i> بساطة الهيكل الإداري</h4>
+                                <p>تتسم بهياكل بسيطة حيث يقل عدد المستويات الإدارية وتضعف درجة التخصص الوظيفي. غالباً ما يجمع شخص واحد بين عدة مهام إدارية وتنفيذية، وذلك نتيجة لمحدودية حجم النشاط والرغبة في تقليل التكاليف.</p>
+                            </div>
+                            <div class="tri-item">
+                                <h4><i class="fas fa-circle"></i> مركزية اتخاذ القرار</h4>
+                                <p>تتركز سلطة القرار في يد صاحب المؤسسة أو عدد محدود من الشركاء. ورغم أن هذا يمنح سرعة في اتخاذ القرارات، إلا أنه يؤدي لضعف المشاركة المؤسسية ومحدودية الرقابة الداخلية.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel 2: Financial -->
+                    <div class="tri-panel panel-fin">
+                        <div class="tri-header">
+                            <div class="tri-icon"><i class="fas fa-coins"></i></div>
+                            <div class="tri-title">
+                                <h3>الخصائص المالية</h3>
+                                <span>التمويل والمخاطر</span>
+                            </div>
+                        </div>
+                        <div class="tri-content">
+                            <div class="tri-item">
+                                <h4><i class="fas fa-circle"></i> ضعف رأس المال الذاتي</h4>
+                                <p>تعاني من محدودية القدرة على الادخار والتوسع، وتعتمد بشكل كبير على التمويل الشخصي في مرحلة التأسيس، مما يضعف قدرتها على تحمل الخسائر غير المتوقعة.</p>
+                            </div>
+                            <div class="tri-item">
+                                <h4><i class="fas fa-circle"></i> محدودية الضمانات</h4>
+                                <p>تواجه صعوبة في توفير ضمانات للتمويل الخارجي بسبب قلة الأصول الثابتة وضعف السجل الائتماني، مما يشكل عائقاً رئيسياً أمام النظام المالي الرسمي.</p>
+                            </div>
+                            <div class="tri-item">
+                                <h4><i class="fas fa-circle"></i> ارتفاع درجة المخاطر</h4>
+                                <p>تتسم بمخاطر عالية نتيجة تقلب المبيعات وضعف التنويع، وتأثرها السريع بالظروف الاقتصادية المحيطة، مما ينعكس على استقرارها.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel 3: Operational -->
+                    <div class="tri-panel panel-ops">
+                        <div class="tri-header">
+                            <div class="tri-icon"><i class="fas fa-cogs"></i></div>
+                            <div class="tri-title">
+                                <h3>الخصائص التشغيلية</h3>
+                                <span>المرونة والسوق</span>
+                            </div>
+                        </div>
+                        <div class="tri-content">
+                            <div class="tri-item">
+                                <h4><i class="fas fa-circle"></i> المرونة العالية</h4>
+                                <p>تتمتع بقدرة عالية على تعديل نشاطها بسرعة والتكيف مع تغيرات الطلب، معتمدة على إجراءات تشغيلية غير معقدة، وهي ميزة تنافسية هامة.</p>
+                            </div>
+                            <div class="tri-item">
+                                <h4><i class="fas fa-circle"></i> التأثر بالصدمات الاقتصادية</h4>
+                                <p>رغم مرونتها، فهي شديدة التأثر بالأزمات وتقلبات الأسعار والتغيرات المفاجئة في السياسات، نظراً لضعف احتياطاتها المالية وضيق هامش المناورة.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- الشريحة 6: إشكالية التمويل التقليدي (Index 5) -->
+        <div class="slide">
+            <div class="slide-content">
+                <i class="fas fa-exclamation-triangle float-symbol fs-3 depth-back" style="color: #ef4444;"></i>
+                <h2 class="text-3xl font-bold mb-6 text-center border-b-2 border-red-500 pb-2 px-4 text-red-100">إشكالية التمويل التقليدي للمؤسسات الصغيرة والمتوسطة</h2>
+                <div class="wall-stage">
+                    <div class="wall-block">
+                        <i class="fas fa-university wall-bg-icon"></i>
+                        <div class="wall-header">
+                            <div class="wall-icon"><i class="fas fa-hand-holding-usd"></i></div>
+                            <h3 class="wall-title">أولًا: محدودية التمويل البنكي</h3>
+                        </div>
+                        <div class="wall-content">
+                            <div class="detail-item">
+                                <h4><i class="fas fa-lock"></i> 1. اشتراط الضمانات</h4>
+                                <p>يعتمد التمويل البنكي التقليدي على منطق التحوّط من المخاطر عبر اشتراط ضمانات مادية كافية. غير أن المؤسسات الصغيرة والمتوسطة غالبًا ما تفتقر إلى أصول ثابتة ذات قيمة عالية.</p>
+                            </div>
+                            <div class="detail-item">
+                                <h4><i class="fas fa-percent"></i> 2. ارتفاع تكاليف التمويل</h4>
+                                <p>تُصنّف المؤسسات الصغيرة والمتوسطة ضمن الفئات عالية المخاطر، وهو ما ينعكس في ارتفاع تكلفة التمويل الممنوح لها، سواء من حيث معدلات الفائدة، أو الرسوم الإدارية.</p>
+                            </div>
+                            <div class="detail-item">
+                                <h4><i class="fas fa-handshake-slash"></i> 3. ضعف الثقة الائتمانية</h4>
+                                <p>تعاني هذه المؤسسات من ضعف الثقة الائتمانية لدى البنوك، نتيجة محدودية الشفافية المالية، وغياب القوائم المدققة، وقصر التاريخ الائتماني.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="wall-block">
+                        <i class="fas fa-file-invoice-dollar wall-bg-icon"></i>
+                        <div class="wall-header">
+                            <div class="wall-icon"><i class="fas fa-tools"></i></div>
+                            <h3 class="wall-title">ثانيًا: قصور أدوات التمويل التقليدية</h3>
+                        </div>
+                        <div class="wall-content">
+                            <div class="detail-item">
+                                <h4><i class="fas fa-sync-alt"></i> 1. عدم الملاءمة لدورة حياة المؤسسات</h4>
+                                <p>تقوم أدوات التمويل التقليدية على افتراض استقرار النشاط وانتظام التدفقات النقدية، وهي فرضيات لا تنسجم مع طبيعة المؤسسات الصغيرة والمتوسطة، خاصة في مرحلتي التأسيس والنمو.</p>
+                            </div>
+                            <div class="detail-item">
+                                <h4><i class="fas fa-ban"></i> 2. ضعف الشمول المالي</h4>
+                                <p>يساهم تعقيد الإجراءات البنكية، وتشدد شروط النفاذ إلى التمويل، في تعميق الإقصاء المالي للمؤسسات الصغيرة والمتوسطة، خاصة تلك الناشطة في المناطق الطرفية.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- الشريحة 7: حواجز العبور (Index 6) -->
+        <div class="slide">
+            <div class="slide-content">
+                <i class="fas fa-shield-virus float-symbol fs-2 depth-front" style="color: #ef4444;"></i>
+                <h2 class="text-3xl font-bold mb-4 text-center text-red-100 border-b-2 border-red-500 pb-4">حواجز العبور: لماذا يتوقف التمويل؟</h2>
+                
+                <div class="cyber-stage">
+                    
+                    <!-- Left Entity: The Bank -->
+                    <div class="entity-box bank-box">
+                        <div class="entity-visual">
+                            <img src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=400&q=80" alt="Bank">
+                        </div>
+                        <div class="entity-info">
+                            <div class="entity-name">القطاع البنكي</div>
+                            <div class="entity-status">Status: Locked</div>
+                        </div>
+                    </div>
+
+                    <!-- The Connection Pipe -->
+                    <div class="cyber-pipe"></div>
+
+                    <!-- Middle: The Firewalls -->
+                    <div class="firewall-container">
+                        <div class="firewall fw-1">
+                            <div class="fw-content">
+                                <img src="https://images.unsplash.com/photo-1582139329536-e7284fece509?auto=format&fit=crop&w=300&q=80" class="fw-img" alt="Vault">
+                                <div class="fw-label">ضعف الضمانات</div>
+                                <div class="fw-text-layer">
+                                    <i class="fas fa-lock broken-link-icon"></i>
+                                    <div class="info-head-black">أزمة الرهن</div>
+                                    <div class="info-body-black">تفتقر غالبية المؤسسات الصغيرة للأصول العقارية الكافية لتغطية قروض الاستغلال أو التوسع.</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="firewall fw-2">
+                            <div class="fw-content">
+                                <img src="https://images.unsplash.com/photo-1628348068343-c6a848d2b6dd?auto=format&fit=crop&w=300&q=80" class="fw-img" alt="Documents">
+                                <div class="fw-label">قيود بنكية</div>
+                                <div class="fw-text-layer">
+                                    <i class="fas fa-file-contract broken-link-icon"></i>
+                                    <div class="info-head-black">بيروقراطية</div>
+                                    <div class="info-body-black">شروط تعجيزية وإجراءات إدارية معقدة وطويلة الأجل لا تناسب الحاجة للسيولة السريعة.</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="firewall fw-3">
+                            <div class="fw-content">
+                                <img src="https://images.unsplash.com/photo-1504917595217-d4dc5ebe6122?auto=format&fit=crop&w=300&q=80" class="fw-img" alt="Construction">
+                                <div class="fw-label">منتجات غير ملائمة</div>
+                                <div class="fw-text-layer">
+                                    <i class="fas fa-cogs broken-link-icon"></i>
+                                    <div class="info-head-black">جمود التمويل</div>
+                                    <div class="info-body-black">أدوات تمويل لا تراعي دورة الاستغلال وتقلبات السيولة لدى المؤسسات المتوسطة.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Entity: The SME (Corrected Image & Text) -->
+                    <div class="entity-box sme-box">
+                        <div class="entity-visual">
+                            <img src="https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=400&q=80" alt="SME">
+                        </div>
+                        <div class="entity-info">
+                            <div class="entity-name">المؤسسات الصغيرة والمتوسطة</div>
+                            <div class="entity-status">Status: Waiting</div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- الشريحة 8: الحل الإسلامي (Index 7) -->
+        <div class="slide">
+            <div class="slide-content">
+                <i class="fas fa-kaaba float-symbol fs-1 depth-back" style="color: #34d399;"></i>
+                <h2 class="text-3xl font-bold mb-4 text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-yellow-400 tracking-wider text-center leading-relaxed">لماذا صيغ التمويل الإسلامي ملائمة لتمويل المؤسسات الصغيرة والمتوسطة</h2>
+                
+                <div class="islamic-solution-stage">
+                    
+                    <!-- Column 1: Principles (The Pillars) -->
+                    <div class="principles-col">
+                        <div class="principle-card">
+                            <i class="fas fa-hand-holding-heart p-icon"></i>
+                            <div class="p-title">مبدأ تقاسم المخاطر</div>
+                            <div class="p-desc">الممول شريك في الربح والخسارة، مما يخفف العبء المالي الثابت عن المؤسسات التي تعاني تقلب الإيرادات.</div>
+                        </div>
+                        <div class="principle-card">
+                            <i class="fas fa-industry p-icon"></i>
+                            <div class="p-title">الارتباط بالاقتصاد الحقيقي</div>
+                            <div class="p-desc">يمنع التمويل المجرد (الربا) ويشترط أصولاً ومنافع حقيقية، مما يوجه المال نحو الإنتاج وخلق القيمة.</div>
+                        </div>
+                    </div>
+
+                    <!-- Column 2: Modes (The Golden Gears) -->
+                    <div class="modes-col">
+                        <!-- Mudaraba -->
+                        <div class="mode-block">
+                            <div class="mode-icon"><i class="fas fa-users-cog"></i></div>
+                            <div class="mode-content">
+                                <div class="mode-head">المضاربة</div>
+                                <div class="mode-text">شراكة بين المال (الممول) والعمل (المؤسسة). مثالية للشركات الناشئة التي تملك الخبرة وتفتقر للمال.</div>
+                            </div>
+                        </div>
+                        <!-- Musharaka -->
+                        <div class="mode-block">
+                            <div class="mode-icon"><i class="fas fa-handshake"></i></div>
+                            <div class="mode-content">
+                                <div class="mode-head">المشاركة</div>
+                                <div class="mode-text">مساهمة مشتركة في رأس المال والعمل. تسمح بتوسيع النشاط وإدخال شركاء استراتيجيين دون ديون.</div>
+                            </div>
+                        </div>
+                        <!-- Salam & Istisna -->
+                        <div class="mode-block">
+                            <div class="mode-icon"><i class="fas fa-tractor"></i></div>
+                            <div class="mode-content">
+                                <div class="mode-head">السلم والاستصناع</div>
+                                <div class="mode-text">تمويل مسبق للإنتاج الزراعي أو الصناعي. يوفر سيولة فورية مرتبطة بعملية إنتاج حقيقية ومستقبلية.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Column 3: Challenges (The Hurdles) -->
+                    <div class="challenges-col">
+                        <div class="ch-header">التحديات التطبيقية <i class="fas fa-exclamation-circle"></i></div>
+                        <ul class="ch-list">
+                            <li class="ch-item">ارتفاع تكاليف المتابعة والرقابة.</li>
+                            <li class="ch-item">تعقيد الإجراءات التعاقدية والفقهية.</li>
+                            <li class="ch-item">ضعف البنية المؤسسية لدى بعض الشركات.</li>
+                            <li class="ch-item">تحفظ المؤسسات المالية من المخاطر العالية.</li>
+                            <li class="ch-item">نقص الكوادر الخبيرة بصيغ المشاركة.</li>
+                        </ul>
+                    </div>
+
+                </div>
+            </div>
+            <!-- زر العودة للهيكل -->
+            <button class="return-btn" onclick="jumpToSlide(2)">العودة لهيكل الدراسة <i class="fas fa-home"></i></button>
+        </div>
+
+        <!-- الشريحة 9: دور التكنولوجيا المالية (Index 8) -->
+        <div class="slide">
+            <div class="slide-content">
+                <!-- Symbols -->
+                <i class="fas fa-mobile-alt float-symbol fs-1 depth-back" style="color: #22d3ee;"></i>
+                <i class="fas fa-server float-symbol fs-3 depth-front" style="color: #a855f7;"></i>
+                
+                <!-- Main Title -->
+                <h2 class="text-3xl font-bold mb-6 text-center text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300 w-full max-w-6xl">
+                    دور التكنولوجيا المالية في تقليص فجوة التمويل لدى المؤسسات الصغيرة والمتوسطة
+                </h2>
+
+                <!-- Container for Content -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 max-w-7xl w-full h-[70vh] overflow-y-auto custom-scroll p-2">
+                    
+                    <!-- 1. Access -->
+                    <div class="glass p-5 border-t-4 border-blue-500 hover:scale-[1.02] transition">
+                        <h3 class="font-bold text-blue-400 mb-3 text-lg"><i class="fas fa-globe ml-2"></i>أولًا: تحسين الوصول إلى التمويل</h3>
+                        <ul class="list-disc list-inside text-sm text-gray-300 space-y-2 leading-relaxed">
+                            <li>إتاحة منصات رقمية للتمويل خارج القنوات البنكية.</li>
+                            <li>تقليص الاعتماد على الفروع المادية.</li>
+                            <li>تمكين المؤسسات من التقدم بطلبات التمويل عن بُعد.</li>
+                        </ul>
+                        <p class="text-xs text-gray-400 mt-2 border-t border-gray-700 pt-2">دمج المؤسسات المستبعدة جغرافيًا أو بسبب الحجم.</p>
+                    </div>
+
+                    <!-- 2. Cost -->
+                    <div class="glass p-5 border-t-4 border-green-500 hover:scale-[1.02] transition">
+                        <h3 class="font-bold text-green-400 mb-3 text-lg"><i class="fas fa-tags ml-2"></i>ثانيًا: خفض تكاليف التمويل</h3>
+                        <ul class="list-disc list-inside text-sm text-gray-300 space-y-2 leading-relaxed">
+                            <li>تقليل التكاليف الإدارية لدراسة الملفات.</li>
+                            <li>تسريع إجراءات الموافقة والصرف.</li>
+                            <li>تخفيض كلفة الوساطة المالية.</li>
+                        </ul>
+                        <p class="text-xs text-gray-400 mt-2 border-t border-gray-700 pt-2">حلول ملائمة للمؤسسات الحساسة لارتفاع التكلفة.</p>
+                    </div>
+
+                    <!-- 3. Risk -->
+                    <div class="glass p-5 border-t-4 border-yellow-500 hover:scale-[1.02] transition">
+                        <h3 class="font-bold text-yellow-400 mb-3 text-lg"><i class="fas fa-brain ml-2"></i>ثالثًا: تحسين تقييم المخاطر</h3>
+                        <ul class="list-disc list-inside text-sm text-gray-300 space-y-2 leading-relaxed">
+                            <li>استخدام البيانات البديلة (Alternative Data).</li>
+                            <li>الاعتماد على الخوارزميات الذكية.</li>
+                            <li>نماذج التقييم الآلي للسلوك المالي.</li>
+                        </ul>
+                        <p class="text-xs text-gray-400 mt-2 border-t border-gray-700 pt-2">تجاوز عقبة الضمانات المادية التقليدية.</p>
+                    </div>
+
+                    <!-- 4. Transparency -->
+                    <div class="glass p-5 border-t-4 border-purple-500 hover:scale-[1.02] transition">
+                        <h3 class="font-bold text-purple-400 mb-3 text-lg"><i class="fas fa-search-dollar ml-2"></i>رابعًا: تعزيز الشفافية</h3>
+                        <ul class="list-disc list-inside text-sm text-gray-300 space-y-2 leading-relaxed">
+                            <li>توثيق العمليات المالية إلكترونيًا.</li>
+                            <li>تقليل التلاعب بالمعلومات.</li>
+                            <li>تحسين قابلية التتبع والمراجعة.</li>
+                        </ul>
+                        <p class="text-xs text-gray-400 mt-2 border-t border-gray-700 pt-2">بناء الثقة بين الممولين والمؤسسات.</p>
+                    </div>
+
+                    <!-- 5. Innovation -->
+                    <div class="glass p-5 border-t-4 border-pink-500 hover:scale-[1.02] transition">
+                        <h3 class="font-bold text-pink-400 mb-3 text-lg"><i class="fas fa-lightbulb ml-2"></i>خامسًا: ابتكار نماذج التمويل</h3>
+                        <ul class="list-disc list-inside text-sm text-gray-300 space-y-2 leading-relaxed">
+                            <li>التمويل الجماعي (Crowdfunding).</li>
+                            <li>التمويل القائم على الإيرادات.</li>
+                            <li>منصات رقمية متخصصة للـ SMEs.</li>
+                        </ul>
+                        <p class="text-xs text-gray-400 mt-2 border-t border-gray-700 pt-2">حلول مرنة تناسب مراحل التأسيس والنمو.</p>
+                    </div>
+
+                    <!-- Conclusion -->
+                    <div class="glass p-5 border-t-4 border-red-500 hover:scale-[1.02] transition flex flex-col justify-center bg-red-900/10">
+                        <h3 class="font-bold text-red-400 mb-3 text-lg text-center"><i class="fas fa-quote-right ml-2"></i>خلاصة تركيبية</h3>
+                        <p class="text-sm text-gray-100 leading-loose text-justify">
+                            تلعب "الفينتيك" دورًا محوريًا في تقليص الفجوة عبر الأتمتة والبيانات، مما يمثل أساسًا لإعادة التفكير في التمويل التقليدي وتمهيدًا للانتقال نحو <strong>الأدوات الرقمية المتقدمة (كالصكوك الذكية)</strong>.
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- الشريحة 10: تعريف الصكوك الذكية (Index 9) -->
+        <div class="slide">
+            <div class="slide-content">
+                <i class="fas fa-cubes float-symbol fs-4 depth-back" style="color: #22d3ee;"></i>
+                <i class="fas fa-code float-symbol fs-2 depth-front" style="color: #a855f7;"></i>
+                <div class="mb-8 animate-pulse"><i class="fas fa-cube text-7xl text-cyan-400"></i></div>
+                <h2 class="text-5xl font-black mb-8 tracking-wide">تعريف الصكوك الذكية</h2>
+                <div class="glass p-12 max-w-5xl text-center relative border border-cyan-500/30 transform hover:scale-105 transition duration-500">
+                    <p class="text-3xl leading-loose font-bold text-gray-100">هي وثائق مالية رقمية متساوية القيمة، تمثل حصصاً شائعة في الملكية، يتم إصدارها وإدارتها عبر <span class="text-cyan-400 px-2 inline-block">تقنية البلوك تشين</span>، وتعتمد في عملها على <span class="text-purple-400 px-2 inline-block">العقود الذكية</span> لتنفيذ العمليات المالية تلقائياً.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- الشريحة 11: العقود الذكية (Index 10) -->
+        <div class="slide">
+            <div class="slide-content">
+                <i class="fas fa-robot float-symbol fs-1 depth-front"></i>
+                <i class="fas fa-lock float-symbol fs-5 depth-back"></i>
+                <h2 class="text-3xl font-bold mb-8 text-purple-400">العقود الذكية (Smart Contracts)</h2>
+                <div class="flex flex-col md:flex-row gap-8 max-w-5xl items-center">
+                    <div class="glass p-6 w-full md:w-1/2">
+                        <h3 class="font-bold mb-4 text-xl">التعريف</h3>
+                        <p class="text-lg text-gray-300 leading-relaxed">برمجيات "ذاتية التنفيذ" مخزنة على البلوك تشين، تنفذ شروط الاتفاق تلقائياً بمجرد تحققها دون الحاجة لوسيط بشري.</p>
+                    </div>
+                    <div class="w-full md:w-1/2 space-y-4">
+                        <div class="bg-slate-800 p-4 rounded-lg flex items-center gap-4 hover:translate-x-[-10px] transition duration-300"><i class="fas fa-bolt text-yellow-400 text-2xl"></i><div><h4 class="font-bold">السرعة</h4><p class="text-sm text-gray-400">تنفيذ فوري للمعاملات.</p></div></div>
+                        <div class="bg-slate-800 p-4 rounded-lg flex items-center gap-4 hover:translate-x-[-10px] transition duration-300"><i class="fas fa-shield-alt text-green-400 text-2xl"></i><div><h4 class="font-bold">الشفافية</h4><p class="text-sm text-gray-400">سجلات لا يمكن التلاعب بها.</p></div></div>
+                        <div class="bg-slate-800 p-4 rounded-lg flex items-center gap-4 hover:translate-x-[-10px] transition duration-300"><i class="fas fa-hand-holding-usd text-blue-400 text-2xl"></i><div><h4 class="font-bold">التكلفة</h4><p class="text-sm text-gray-400">إلغاء المصاريف الإدارية والوسطاء.</p></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- الشريحة 12: مقارنة (Index 11) + زر العودة -->
+        <div class="slide">
+            <div class="slide-content">
+                <i class="fas fa-balance-scale float-symbol fs-3 depth-front"></i>
+                <h2 class="text-3xl font-bold mb-10 text-center">جسر التطور: من التقليدي إلى الذكي</h2>
+                <div class="comparison-stage">
+                    <div class="comp-row"><div class="side-block side-left"><i class="fas fa-users text-2xl side-icon"></i><div class="text-content"><strong>تعدد الوسطاء</strong><p class="text-xs">بنوك، وكلاء، مقاصة</p></div></div><div class="pivot-point"><i class="fas fa-hand-holding-usd"></i><h4>التكلفة</h4></div><div class="side-block side-right"><div class="text-content"><strong>إلغاء الوسطاء (P2P)</strong><p class="text-xs">تقليل الرسوم بنسبة 90%</p></div><i class="fas fa-project-diagram text-2xl side-icon"></i></div></div>
+                    <div class="comp-row"><div class="side-block side-left"><i class="fas fa-file-alt text-2xl side-icon"></i><div class="text-content"><strong>ورقي ويدوي</strong><p class="text-xs">إجراءات بطيئة ومعقدة</p></div></div><div class="pivot-point"><i class="fas fa-cogs"></i><h4>آلية العمل</h4></div><div class="side-block side-right"><div class="text-content"><strong>أتمتة كاملة</strong><p class="text-xs">عقود ذكية ذاتية التنفيذ</p></div><i class="fas fa-robot text-2xl side-icon"></i></div></div>
+                    <div class="comp-row"><div class="side-block side-left"><i class="fas fa-calendar-alt text-2xl side-icon"></i><div class="text-content"><strong>تقارير دورية</strong><p class="text-xs">تأخر وصول المعلومة</p></div></div><div class="pivot-point"><i class="fas fa-eye"></i><h4>الشفافية</h4></div><div class="side-block side-right"><div class="text-content"><strong>تتبع لحظي</strong><p class="text-xs">شفافية مطلقة (Immutable)</p></div><i class="fas fa-search text-2xl side-icon"></i></div></div>
+                    <div class="comp-row"><div class="side-block side-left"><i class="fas fa-certificate text-2xl side-icon"></i><div class="text-content"><strong>حصص كبيرة</strong><p class="text-xs">حكر على كبار المستثمرين</p></div></div><div class="pivot-point"><i class="fas fa-globe"></i><h4>الوصول</h4></div><div class="side-block side-right"><div class="text-content"><strong>تجزئة (Tokenization)</strong><p class="text-xs">متاح لصغار المستثمرين</p></div><i class="fas fa-coins text-2xl side-icon"></i></div></div>
+                </div>
+            </div>
+            <!-- زر العودة للهيكل (نهاية المبحث الأول) -->
+            <button class="return-btn" onclick="jumpToSlide(2)">العودة لهيكل الدراسة <i class="fas fa-home"></i></button>
+        </div>
+
+        <!-- الشريحة 13 الجديدة: جدول مقارنة الأدوار (Index 12) -->
+        <div class="slide">
+            <div class="slide-content">
+                <i class="fas fa-users-cog float-symbol fs-2 depth-back"></i>
+                <h2 class="text-3xl font-bold mb-6 text-center text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-400">التحول الرقمي للأطراف الفاعلة في الإصدار</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-6xl w-full h-[70vh] overflow-y-auto custom-scroll p-4">
+                    
+                    <!-- Card 1: SPV -->
+                    <div class="glass p-5 border-t-4 border-cyan-500 hover:translate-z-10 transition">
+                        <div class="flex justify-between items-center mb-4 border-b border-gray-700 pb-2">
+                            <h3 class="text-xl font-bold text-cyan-400"><i class="fas fa-user-shield ml-2"></i>وكيل حملة الصكوك / SPV</h3>
+                        </div>
+                        <div class="flex flex-col gap-3">
+                            <div class="bg-gray-800/50 p-3 rounded-lg border-r-2 border-gray-500">
+                                <span class="text-xs text-gray-400 block mb-1">الدور التقليدي:</span>
+                                <p class="text-sm text-gray-200">شركة ذات غرض خاص (SPV) تملك الأصول وتديرها، وتستلم حصيلة الاكتتاب وتوزع الدفعات نيابة عن المستثمرين.</p>
+                            </div>
+                            <div class="flex justify-center text-cyan-500"><i class="fas fa-arrow-down"></i></div>
+                            <div class="bg-cyan-900/30 p-3 rounded-lg border-r-2 border-cyan-400">
+                                <span class="text-xs text-cyan-300 block mb-1">في الصكوك الذكية:</span>
+                                <p class="text-sm text-white">المنصة الإلكترونية نفسها تقوم بدور المُصدر والوكيل، وتُبرم العقود الذكية وتدير ملكية الأصول تلقائياً.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: Lead Arranger -->
+                    <div class="glass p-5 border-t-4 border-purple-500 hover:translate-z-10 transition">
+                        <div class="flex justify-between items-center mb-4 border-b border-gray-700 pb-2">
+                            <h3 class="text-xl font-bold text-purple-400"><i class="fas fa-tasks ml-2"></i>مدير الإصدار (Lead Arranger)</h3>
+                        </div>
+                        <div class="flex flex-col gap-3">
+                            <div class="bg-gray-800/50 p-3 rounded-lg border-r-2 border-gray-500">
+                                <span class="text-xs text-gray-400 block mb-1">الدور التقليدي:</span>
+                                <p class="text-sm text-gray-200">بنوك وشركات مالية تدير الإصدار وتأخذ الموافقات من الجهات الرقابية والبنك المركزي.</p>
+                            </div>
+                            <div class="flex justify-center text-purple-500"><i class="fas fa-arrow-down"></i></div>
+                            <div class="bg-purple-900/30 p-3 rounded-lg border-r-2 border-purple-400">
+                                <span class="text-xs text-purple-300 block mb-1">في الصكوك الذكية:</span>
+                                <p class="text-sm text-white">المنصة تقوم بدور المدير، ويمكن إصدار الصكوك مباشرة للمستثمرين (DeFi) دون وسطاء تقليديين.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 3: Paying Agent -->
+                    <div class="glass p-5 border-t-4 border-green-500 hover:translate-z-10 transition">
+                        <div class="flex justify-between items-center mb-4 border-b border-gray-700 pb-2">
+                            <h3 class="text-xl font-bold text-green-400"><i class="fas fa-money-bill-wave ml-2"></i>مدير الدفعات (Paying Agent)</h3>
+                        </div>
+                        <div class="flex flex-col gap-3">
+                            <div class="bg-gray-800/50 p-3 rounded-lg border-r-2 border-gray-500">
+                                <span class="text-xs text-gray-400 block mb-1">الدور التقليدي:</span>
+                                <p class="text-sm text-gray-200">شركة مالية أو بنك يمسك الحسابات ويوزع الدفعات الدورية ومبالغ الاسترداد للمستثمرين.</p>
+                            </div>
+                            <div class="flex justify-center text-green-500"><i class="fas fa-arrow-down"></i></div>
+                            <div class="bg-green-900/30 p-3 rounded-lg border-r-2 border-green-400">
+                                <span class="text-xs text-green-300 block mb-1">في الصكوك الذكية:</span>
+                                <p class="text-sm text-white">المنصة تدير الدفعات اعتماداً على "دفتر الأستاذ الموزع" (Ledger) الذي تسجل فيه المتحصلات وتوزعها آلياً.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 4: Underwriter -->
+                    <div class="glass p-5 border-t-4 border-yellow-500 hover:translate-z-10 transition">
+                        <div class="flex justify-between items-center mb-4 border-b border-gray-700 pb-2">
+                            <h3 class="text-xl font-bold text-yellow-400"><i class="fas fa-handshake ml-2"></i>المتعهد بالتغطية (Underwriter)</h3>
+                        </div>
+                        <div class="flex flex-col gap-3">
+                            <div class="bg-gray-800/50 p-3 rounded-lg border-r-2 border-gray-500">
+                                <span class="text-xs text-gray-400 block mb-1">الدور التقليدي:</span>
+                                <p class="text-sm text-gray-200">شركات مالية أو بنوك تتعهد بتغطية قيمة الإصدار (شراء الصكوك) في حال لم يكتمل الاكتتاب.</p>
+                            </div>
+                            <div class="flex justify-center text-yellow-500"><i class="fas fa-arrow-down"></i></div>
+                            <div class="bg-yellow-900/30 p-3 rounded-lg border-r-2 border-yellow-400">
+                                <span class="text-xs text-yellow-300 block mb-1">في الصكوك الذكية:</span>
+                                <p class="text-sm text-white">يمكن للمنصة المالكة للعملة الرقمية تغطيتها، أو برمجية العقد الذكي تلغي الإصدار/تمدده تلقائياً إذا لم يكتمل.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+            <!-- زر العودة للهيكل (تابع للمبحث الأول) -->
+            <button class="return-btn" onclick="jumpToSlide(2)">العودة لهيكل الدراسة <i class="fas fa-home"></i></button>
+        </div>
+
+        <!-- الشريحة 14: النظام البيئي العائم (3D) (Index 13) -->
+        <div class="slide">
+            <div class="slide-content">
+                <h2 class="text-3xl font-bold mb-2 text-center text-cyan-400 border-b border-cyan-500/30 pb-4 w-full max-w-4xl relative z-20">النظام البيئي المتكامل (Ecosystem)</h2>
+                <div class="scene-container">
+                    <div class="ecosystem-plane" id="eco-plane">
+                        <div class="floor-grid"></div>
+                        <svg class="connections-svg"><defs><filter id="glow-line" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2" result="blur" /><feComposite in="SourceGraphic" in2="blur" operator="over" /></filter></defs><path d="M 400 250 L 400 50" class="connection-line" /> <path d="M 400 250 L 400 50" class="connection-pulse" style="animation-direction: reverse;" /><path d="M 510 250 Q 600 250 750 150" class="connection-line" /> <path d="M 510 250 Q 600 250 750 150" class="connection-pulse" /><path d="M 510 250 Q 600 250 750 400" class="connection-line" /> <path d="M 510 250 Q 600 250 750 400" class="connection-pulse" /><path d="M 290 250 Q 200 250 50 150" class="connection-line" /> <path d="M 290 250 Q 200 250 50 150" class="connection-pulse" style="animation-direction: reverse;" /><path d="M 290 250 Q 200 250 50 400" class="connection-line" /> <path d="M 290 250 Q 200 250 50 400" class="connection-pulse" style="animation-direction: reverse;" /></svg>
+                        <div class="eco-node node-center" title="النواة المركزية"><i class="fas fa-layer-group"></i><h3>شركة الغرض الخاص (SPV)</h3><p>الكيان القانوني الوسيط الذي يدير الأصول.</p></div>
+                        <div class="eco-node node-top"><i class="fas fa-scale-balanced"></i><h3>الهيئة الشرعية</h3><p>تمنح الموافقة وتراقب الالتزام بالأحكام.</p></div>
+                        <div class="eco-node node-right-top"><i class="fas fa-cubes"></i><h3>البلوك تشين</h3><p>سجل رقمي موزع يضمن الشفافية وعدم التلاعب.</p></div>
+                        <div class="eco-node node-right-bottom"><i class="fas fa-file-code"></i><h3>العقد الذكي</h3><p>كود برمجي ينفذ التوزيعات والشروط آلياً.</p></div>
+                        <div class="eco-node node-left-top"><i class="fas fa-user-tie"></i><h3>الجهة المصدرة</h3><p>المؤسسة الناشئة التي تحتاج للتمويل.</p></div>
+                        <div class="eco-node node-left-bottom"><i class="fas fa-building"></i><h3>الأصل الحقيقي</h3><p>مشروع أو أصل ملموس يضمن قيمة الصك.</p></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- الشريحة 15: مراحل الإصدار (3D Pipeline) + زر العودة (Index 14) -->
+        <div class="slide">
+            <div class="slide-content">
+                <h2 class="text-3xl font-bold mb-4 text-center text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-400 w-full max-w-4xl relative z-20">خط التجميع الرقمي (Issuance Pipeline)</h2>
+                <div class="scene-container">
+                    <div class="workflow-plane" id="workflow-plane">
+                        <svg class="pipeline-svg"><path d="M 115 80 L 760 80 L 760 330 L 115 330" class="pipe-path" /><path d="M 115 80 L 760 80 L 760 330 L 115 330" class="pipe-core" /><circle r="6" class="data-packet"><animateMotion dur="6s" repeatCount="indefinite" path="M 115 80 L 760 80 L 760 330 L 115 330" /></circle></svg>
+                        <div class="step-card step-1"><div class="step-badge">1</div><i class="fas fa-bullhorn step-icon"></i><div class="step-title">إعلان الإصدار</div><div class="step-desc">تحديد نوع الصك والقيمة</div></div>
+                        <div class="step-card step-2"><div class="step-badge">2</div><i class="fas fa-file-signature step-icon"></i><div class="step-title">الاكتتاب</div><div class="step-desc">تسجيل طلبات الشراء رقمياً</div></div>
+                        <div class="step-card step-3"><div class="step-badge">3</div><i class="fas fa-chart-pie step-icon"></i><div class="step-title">التخصيص</div><div class="step-desc">توزيع الحصص على المستثمرين</div></div>
+                        <div class="step-card step-4"><div class="step-badge">4</div><i class="fas fa-code-branch step-icon"></i><div class="step-title">الترميز (Tokenization)</div><div class="step-desc">إصدار الرموز الرقمية (Tokens)</div></div>
+                        <div class="step-card step-5"><div class="step-badge">5</div><i class="fas fa-money-check-alt step-icon"></i><div class="step-title">التسوية (Settlement)</div><div class="step-desc">تحويل الأموال آلياً بالعقد الذكي</div></div>
+                        <div class="step-card step-6"><div class="step-badge">6</div><i class="fas fa-wallet step-icon"></i><div class="step-title">النقل للمحافظ</div><div class="step-desc">التداول في السوق الثانوي</div></div>
+                    </div>
+                </div>
+            </div>
+            <!-- زر العودة للهيكل (نهاية المبحث الثاني) -->
+            <button class="return-btn" onclick="jumpToSlide(2)">العودة لهيكل الدراسة <i class="fas fa-home"></i></button>
+        </div>
+
+        <!-- الشريحة 16: تجربة Blossom Finance (Index 15) -->
+        <div class="slide">
+            <div class="slide-content">
+                <h2 class="text-3xl font-bold mb-6 text-green-400 border-b border-gray-700 pb-4"><i class="fas fa-leaf mr-2"></i>تجربة Blossom Finance (إندونيسيا)</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-6xl w-full">
+                    <div class="glass p-8 rounded-xl hover:translate-z-10 transition duration-300 border-r-4 border-green-500">
+                        <div class="absolute -top-5 -right-5 text-green-400/20 text-8xl"><i class="fab fa-ethereum"></i></div>
+                        <h3 class="text-2xl font-bold mb-6 text-cyan-400 flex items-center gap-2"><i class="fas fa-cogs"></i> النموذج التشغيلي</h3>
+                        <ul class="space-y-4 text-base text-gray-200">
+                            <li class="flex items-center gap-3"><span class="bg-slate-800 p-2 rounded-full text-green-400"><i class="fab fa-ethereum"></i></span> <strong>التقنية:</strong> بلوك تشين Ethereum (بروتوكول ERC20).</li>
+                            <li class="flex items-center gap-3"><span class="bg-slate-800 p-2 rounded-full text-green-400"><i class="fas fa-handshake"></i></span> <strong>الهيكلة:</strong> صكوك "مضاربة" لتمويل المشاريع المتناهية الصغر.</li>
+                            <li class="flex items-center gap-3"><span class="bg-slate-800 p-2 rounded-full text-green-400"><i class="fas fa-robot"></i></span> <strong>الأتمتة:</strong> توزيع الأرباح تلقائياً (Smart Contracts).</li>
+                            <li class="flex items-center gap-3"><span class="bg-slate-800 p-2 rounded-full text-green-400"><i class="fas fa-money-bill-wave"></i></span> <strong>العملة:</strong> الروبية الإندونيسية (لتجنب تقلبات الكريبتو).</li>
+                        </ul>
+                    </div>
+                    <div class="glass p-8 rounded-xl hover:translate-z-10 transition duration-300 border-l-4 border-yellow-500 flex flex-col justify-center">
+                        <h3 class="text-2xl font-bold mb-6 text-yellow-400 flex items-center gap-2"><i class="fas fa-chart-line"></i> الأثر الاجتماعي والمالي</h3>
+                        <div class="grid grid-cols-2 gap-6 text-center mb-6">
+                            <div class="bg-slate-800/80 p-4 rounded-xl border border-gray-600 transform hover:scale-105 transition"><div class="text-4xl font-black text-green-400 mb-1">15.5%</div><div class="text-sm text-gray-400">عائد سنوي متوقع</div></div>
+                            <div class="bg-slate-800/80 p-4 rounded-xl border border-gray-600 transform hover:scale-105 transition"><div class="text-4xl font-black text-blue-400 mb-1">234+</div><div class="text-sm text-gray-400">مشروع ممول</div></div>
+                        </div>
+                        <div class="text-center bg-green-900/20 p-4 rounded-lg border border-green-500/30"><i class="fas fa-award text-yellow-500 text-2xl mb-2"></i><p class="font-bold text-white">جائزة أفضل تمويل أخضر</p><p class="text-xs text-gray-400">Global Islamic Finance Awards</p></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- الشريحة 17: تجربة Wethaq + زر العودة (Index 16) -->
+        <div class="slide">
+            <div class="slide-content">
+                <h2 class="text-3xl font-bold mb-6 text-blue-400 border-b border-gray-700 pb-4"><i class="fas fa-building mr-2"></i>منصة "وثاق" (Wethaq) - الإمارات/السعودية</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-6xl w-full">
+                    <div class="glass p-8 rounded-xl border-t-4 border-blue-500 hover:translate-z-10 transition duration-300">
+                        <h3 class="text-2xl font-bold mb-6 text-blue-300"><i class="fas fa-shield-alt ml-2"></i>الريادة والتنظيم القانوني</h3>
+                        <ul class="space-y-4 text-gray-200">
+                            <li class="flex items-start gap-3"><i class="fas fa-check-circle text-green-400 mt-1 text-xl"></i><div><strong class="block text-white">أول منصة منظمة (Regulated)</strong><span class="text-sm text-gray-400">خاضعة لإشراف سلطة دبي للخدمات المالية (DFSA).</span></div></li>
+                            <li class="flex items-start gap-3"><i class="fas fa-flask text-purple-400 mt-1 text-xl"></i><div><strong class="block text-white">البيئة التجريبية (Sandbox)</strong><span class="text-sm text-gray-400">مشاركة في الـ Fintech Lab لهيئة السوق المالية السعودية.</span></div></li>
+                        </ul>
+                        <div class="mt-6 flex justify-center gap-4"><div class="text-center px-4 py-2 bg-slate-800 rounded-lg border border-blue-500/30"><i class="fas fa-gavel text-2xl text-blue-500 block mb-1"></i><span class="text-xs">Regulated</span></div><div class="text-center px-4 py-2 bg-slate-800 rounded-lg border border-purple-500/30"><i class="fas fa-globe-asia text-2xl text-purple-500 block mb-1"></i><span class="text-xs">GCC Market</span></div></div>
+                    </div>
+                    <div class="glass p-8 rounded-xl border-t-4 border-purple-500 hover:translate-z-10 transition duration-300">
+                        <h3 class="text-2xl font-bold mb-6 text-purple-300"><i class="fas fa-microchip ml-2"></i>الابتكار التقني (R3 Corda)</h3>
+                        <ul class="space-y-4 text-gray-200">
+                            <li class="flex items-start gap-3"><i class="fas fa-file-contract text-yellow-400 mt-1 text-xl"></i><div><strong class="block text-white">Smart Clauses</strong><span class="text-sm text-gray-400">تحويل بنود العقد القانوني إلى كود برمجي ينفذ مهام الوكيل وأمين الحفظ.</span></div></li>
+                            <li class="flex items-start gap-3"><i class="fas fa-university text-blue-400 mt-1 text-xl"></i><div><strong class="block text-white">تكامل Swift gpi</strong><span class="text-sm text-gray-400">التسوية المالية عبر القنوات البنكية التقليدية لضمان الامتثال، دون احتفاظ المنصة بالأموال.</span></div></li>
+                            <li class="flex items-start gap-3"><i class="fas fa-lock text-red-400 mt-1 text-xl"></i><div><strong class="block text-white">Private Ledger</strong><span class="text-sm text-gray-400">استخدام بلوك تشين خاص (Corda) لضمان خصوصية البيانات المالية.</span></div></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <!-- زر العودة للهيكل (نهاية المبحث الثالث) -->
+            <button class="return-btn" onclick="jumpToSlide(2)">العودة لهيكل الدراسة <i class="fas fa-home"></i></button>
+        </div>
+
+        <!-- الشريحة 18: SWOT + زر العودة (Index 17) -->
+        <div class="slide">
+            <div class="slide-content">
+                <h2 class="text-3xl font-bold mb-6 text-center">التحليل الرباعي (SWOT) في البيئة الجزائرية</h2>
+                <div class="grid grid-cols-2 gap-6 max-w-6xl w-full h-[75vh]">
+                    <div class="glass p-5 border-t-4 border-green-500 hover:scale-[1.01] transition overflow-y-auto custom-scroll bg-green-900/10"><h3 class="font-bold text-green-400 mb-3 flex items-center text-lg sticky top-0 bg-slate-900/90 p-2 rounded z-10"><i class="fas fa-dumbbell ml-2"></i>نقاط القوة (Strengths)</h3><ul class="space-y-3 text-sm text-gray-200"><li class="flex items-start"><i class="fas fa-check text-green-500 ml-2 mt-1"></i> <strong>الشفافية:</strong> سجلات البلوك تشين تعزز الثقة في السوق المالي.</li><li class="flex items-start"><i class="fas fa-check text-green-500 ml-2 mt-1"></i> <strong>الكفاءة:</strong> خفض تكاليف الإصدار وإلغاء الوسطاء غير الضروريين.</li><li class="flex items-start"><i class="fas fa-check text-green-500 ml-2 mt-1"></i> <strong>الأتمتة:</strong> العقود الذكية تضمن توزيع الأرباح والامتثال الشرعي آلياً.</li><li class="flex items-start"><i class="fas fa-check text-green-500 ml-2 mt-1"></i> <strong>الأمان:</strong> صعوبة تزوير أو تغيير بيانات الملكية بفضل التشفير.</li></ul></div>
+                    <div class="glass p-5 border-t-4 border-yellow-500 hover:scale-[1.01] transition overflow-y-auto custom-scroll bg-yellow-900/10"><h3 class="font-bold text-yellow-400 mb-3 flex items-center text-lg sticky top-0 bg-slate-900/90 p-2 rounded z-10"><i class="fas fa-exclamation-triangle ml-2"></i>نقاط الضعف (Weaknesses)</h3><ul class="space-y-3 text-sm text-gray-200"><li class="flex items-start"><i class="fas fa-minus text-yellow-500 ml-2 mt-1"></i> <strong>حداثة التقنية:</strong> قلة الخبرة العملية والتطبيقات السابقة في السوق المحلي.</li><li class="flex items-start"><i class="fas fa-minus text-yellow-500 ml-2 mt-1"></i> <strong>نقص الكوادر:</strong> ندرة الخبراء الذين يجمعون بين الفقه المالي والبرمجة.</li><li class="flex items-start"><i class="fas fa-minus text-yellow-500 ml-2 mt-1"></i> <strong>التكلفة الأولية:</strong> الاستثمار العالي المطلوب لبناء البنية التحتية الرقمية.</li><li class="flex items-start"><i class="fas fa-minus text-yellow-500 ml-2 mt-1"></i> <strong>الوعي العام:</strong> ضعف الثقافة المالية الرقمية لدى صغار المستثمرين.</li></ul></div>
+                    <div class="glass p-5 border-t-4 border-blue-500 hover:scale-[1.01] transition overflow-y-auto custom-scroll bg-blue-900/10"><h3 class="font-bold text-blue-400 mb-3 flex items-center text-lg sticky top-0 bg-slate-900/90 p-2 rounded z-10"><i class="fas fa-lightbulb ml-2"></i>الفرص (Opportunities)</h3><ul class="space-y-3 text-sm text-gray-200"><li class="flex items-start"><i class="fas fa-arrow-up text-blue-500 ml-2 mt-1"></i> <strong>الإرادة السياسية:</strong> دعم وزارة اقتصاد المعرفة والمؤسسات الناشئة.</li><li class="flex items-start"><i class="fas fa-arrow-up text-blue-500 ml-2 mt-1"></i> <strong>الصيرفة الإسلامية:</strong> انتشار الشبابيك الإسلامية يعكس طلباً متزايداً على المنتجات الشرعية.</li><li class="flex items-start"><i class="fas fa-arrow-up text-blue-500 ml-2 mt-1"></i> <strong>الشباب التكنولوجي:</strong> وجود قاعدة واسعة من المطورين والمهتمين بالعملات الرقمية.</li><li class="flex items-start"><i class="fas fa-arrow-up text-blue-500 ml-2 mt-1"></i> <strong>الشمول المالي:</strong> إمكانية وصول التمويل لمناطق نائية عبر الهواتف الذكية.</li></ul></div>
+                    <div class="glass p-5 border-t-4 border-red-500 hover:scale-[1.01] transition overflow-y-auto custom-scroll bg-red-900/10"><h3 class="font-bold text-red-400 mb-3 flex items-center text-lg sticky top-0 bg-slate-900/90 p-2 rounded z-10"><i class="fas fa-bomb ml-2"></i>التهديدات (Threats)</h3><ul class="space-y-3 text-sm text-gray-200"><li class="flex items-start"><i class="fas fa-times text-red-500 ml-2 mt-1"></i> <strong>الفراغ التشريعي:</strong> عدم وضوح الوضع القانوني للأصول الرقمية (Tokenized Assets).</li><li class="flex items-start"><i class="fas fa-times text-red-500 ml-2 mt-1"></i> <strong>مقاومة التغيير:</strong> بيروقراطية المؤسسات المالية التقليدية وبطء تبنيها للتكنولوجيا.</li><li class="flex items-start"><i class="fas fa-times text-red-500 ml-2 mt-1"></i> <strong>الأمن السيبراني:</strong> مخاطر الاختراق والهجمات على منصات العقود الذكية.</li><li class="flex items-start"><i class="fas fa-times text-red-500 ml-2 mt-1"></i> <strong>تقلبات السوق:</strong> ارتباط غير مباشر بسمعة سوق "الكريبتو" المتقلب.</li></ul></div>
+                </div>
+            </div>
+            <!-- زر العودة للهيكل (نهاية المبحث الرابع) -->
+            <button class="return-btn" onclick="jumpToSlide(2)">العودة لهيكل الدراسة <i class="fas fa-home"></i></button>
+        </div>
+
+        <!-- الشريحة 19: الخاتمة والتوصيات (Index 18) -->
+        <div class="slide">
+            <div class="slide-content">
+                <h2 class="text-4xl font-bold mb-6 text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-red-500">الخاتمة والتوصيات</h2>
+                <div class="glass p-6 max-w-5xl w-full mb-6 text-center border border-cyan-500/30"><p class="text-lg leading-loose text-gray-100">تُمثل <strong class="text-cyan-400">الصكوك الذكية</strong> نقلة نوعية في هندسة المالية الإسلامية، حيث توفر حلاً يجمع بين الكفاءة التقنية والامتثال الشرعي. ولتفعيلها في الجزائر نقترح:</p></div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-6xl w-full">
+                    <div class="bg-slate-800/80 p-5 rounded-xl border-r-4 border-blue-500 flex items-start gap-4 hover:bg-slate-700 transition transform hover:-translate-y-1"><div class="bg-blue-900/40 p-3 rounded-full"><i class="fas fa-gavel text-2xl text-blue-400"></i></div><div><h3 class="font-bold text-lg text-blue-300 mb-1">الجانب التشريعي</h3><p class="text-sm text-gray-300 leading-snug">دعوة البنك المركزي ولجنة تنظيم عمليات البورصة (COSOB) لسن إطار تنظيمي للأصول الرقمية (Digital Assets) يضمن حماية المستثمرين.</p></div></div>
+                    <div class="bg-slate-800/80 p-5 rounded-xl border-r-4 border-purple-500 flex items-start gap-4 hover:bg-slate-700 transition transform hover:-translate-y-1"><div class="bg-purple-900/40 p-3 rounded-full"><i class="fas fa-server text-2xl text-purple-400"></i></div><div><h3 class="font-bold text-lg text-purple-300 mb-1">البنية التحتية</h3><p class="text-sm text-gray-300 leading-snug">إنشاء "منصة وطنية للصكوك الذكية" تعتمد على بلوك تشين خاص (Private Blockchain) لضمان السيادة الرقمية وأمن البيانات.</p></div></div>
+                    <div class="bg-slate-800/80 p-5 rounded-xl border-r-4 border-green-500 flex items-start gap-4 hover:bg-slate-700 transition transform hover:-translate-y-1"><div class="bg-green-900/40 p-3 rounded-full"><i class="fas fa-handshake text-2xl text-green-400"></i></div><div><h3 class="font-bold text-lg text-green-300 mb-1">البيئة الريادية</h3><p class="text-sm text-gray-300 leading-snug">ربط المنصة مع "صندوق الشركات الناشئة" (ASF) والمسرعات لتوفير قنوات تمويل هجينة ومبتكرة.</p></div></div>
+                    <div class="bg-slate-800/80 p-5 rounded-xl border-r-4 border-yellow-500 flex items-start gap-4 hover:bg-slate-700 transition transform hover:-translate-y-1"><div class="bg-yellow-900/40 p-3 rounded-full"><i class="fas fa-graduation-cap text-2xl text-yellow-400"></i></div><div><h3 class="font-bold text-lg text-yellow-300 mb-1">الاستثمار البشري</h3><p class="text-sm text-gray-300 leading-snug">فتح تخصصات "FinTech" و "Blockchain" في الجامعات الجزائرية لتكوين كفاءات تجمع بين المعرفة التقنية والمالية.</p></div></div>
+                </div>
+            </div>
+            <!-- زر العودة للهيكل (نهاية الخاتمة وقبل الشكر) -->
+            <button class="return-btn" onclick="jumpToSlide(2)">العودة لهيكل الدراسة <i class="fas fa-home"></i></button>
+        </div>
+
+        <!-- الشريحة 20: شكراً (Index 19) -->
+        <div class="slide">
+            <div class="slide-content">
+                <div class="text-7xl text-cyan-400 mb-8 animate-pulse shadow-cyan-500/50 drop-shadow-2xl"><i class="fas fa-check-circle"></i></div>
+                <h1 class="text-6xl font-black mb-8 text-white tracking-wider">شكراً لحسن إصغائكم</h1>
+                <p class="text-2xl text-gray-400 mb-12 font-light">هل لديكم أي أسئلة؟</p>
+                <div class="glass p-6 rounded-full px-12 border border-cyan-500/30 flex items-center gap-4 bg-slate-800/50"><i class="fas fa-user-graduate text-cyan-400"></i><p class="text-lg text-gray-200 font-bold">إعداد الطالب: غوطي ادم</p><span class="w-px h-6 bg-gray-500 mx-2"></span><p class="text-lg text-gray-400">2025 / 2026</p></div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- التحكم -->
+    <div class="controls">
+        <button onclick="prevSlide()" class="p-3 hover:text-cyan-400 text-white transition"><i class="fas fa-chevron-right text-xl"></i></button>
+        <span id="slide-count" class="font-bold text-cyan-400 mx-4">1 / 20</span>
+        <button onclick="nextSlide()" class="p-3 hover:text-cyan-400 text-white transition"><i class="fas fa-chevron-left text-xl"></i></button>
+    </div>
+
+    <script>
+        const slides = document.querySelectorAll('.slide');
+        const countSpan = document.getElementById('slide-count');
+        let currentSlide = 0;
+        let isAnimating = false;
+
+        function updateSlideCount() {
+            countSpan.innerText = `${currentSlide + 1} / ${slides.length}`;
+        }
+
+        // --- 3D PARALLAX EFFECT ---
+        document.addEventListener('mousemove', (e) => {
+            if(window.innerWidth < 768) return;
+            const x = (window.innerWidth / 2 - e.pageX) / 40;
+            const y = (window.innerHeight / 2 - e.pageY) / 40;
+
+            const activeContent = slides[currentSlide].querySelector('.slide-content');
+            if(activeContent) activeContent.style.transform = `rotateY(${x}deg) rotateX(${y}deg)`;
+
+            if(currentSlide === 13) { // Ecosystem (Index shifted to 13)
+                const plane = document.getElementById('eco-plane');
+                if(plane) plane.style.transform = `rotateX(${25 + y}deg) rotateY(${x}deg)`;
+            }
+            if(currentSlide === 14) { // Pipeline (Index shifted to 14)
+                const wfPlane = document.getElementById('workflow-plane');
+                if(wfPlane) wfPlane.style.transform = `rotateX(${20 + y}deg) rotateY(${10 + x}deg)`;
+            }
+        });
+
+        // --- NAVIGATION ---
+        function nextSlide() {
+            if (isAnimating || currentSlide >= slides.length - 1) return;
+            isAnimating = true;
+            const currentEl = slides[currentSlide];
+            const nextEl = slides[currentSlide + 1];
+            currentEl.classList.add('rotate-out-right'); currentEl.classList.remove('active');
+            nextEl.classList.add('active', 'rotate-in-left');
+            currentSlide++; updateSlideCount();
+            setTimeout(() => {
+                currentEl.classList.remove('rotate-out-right'); nextEl.classList.remove('rotate-in-left');
+                if(currentEl.querySelector('.slide-content')) currentEl.querySelector('.slide-content').style.transform = '';
+                isAnimating = false;
+            }, 1000);
+        }
+        function prevSlide() {
+            if (isAnimating || currentSlide <= 0) return;
+            isAnimating = true;
+            const currentEl = slides[currentSlide];
+            const prevEl = slides[currentSlide - 1];
+            currentEl.classList.add('rotate-out-left'); currentEl.classList.remove('active');
+            prevEl.classList.add('active', 'rotate-in-right');
+            currentSlide--; updateSlideCount();
+            setTimeout(() => {
+                currentEl.classList.remove('rotate-out-left'); prevEl.classList.remove('rotate-in-right');
+                if(currentEl.querySelector('.slide-content')) currentEl.querySelector('.slide-content').style.transform = '';
+                isAnimating = false;
+            }, 1000);
+        }
+        
+        // --- JUMP FUNCTION (Structure & Return) ---
+        function jumpToSlide(index) {
+            if (isAnimating || currentSlide === index) return;
+            isAnimating = true;
+            
+            const currentEl = slides[currentSlide];
+            const nextEl = slides[index];
+            
+            // Zoom effect for jump
+            currentEl.classList.add('zoom-out');
+            nextEl.classList.add('active', 'zoom-in');
+            
+            currentSlide = index;
+            updateSlideCount();
+            
+            setTimeout(() => {
+                currentEl.classList.remove('active', 'zoom-out');
+                nextEl.classList.remove('zoom-in');
+                if(currentEl.querySelector('.slide-content')) currentEl.querySelector('.slide-content').style.transform = '';
+                isAnimating = false;
+            }, 1000);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') nextSlide();
+            if (e.key === 'ArrowRight') prevSlide();
+        });
+
+        // --- PARTICLES ---
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height, particles = [];
+        function resize() { width = window.innerWidth; height = window.innerHeight; canvas.width = width; canvas.height = height; initParticles(); }
+        class Particle {
+            constructor() { this.x = Math.random() * width; this.y = Math.random() * height; this.vx = (Math.random() - 0.5) * 0.5; this.vy = (Math.random() - 0.5) * 0.5; this.size = Math.random() * 2; }
+            update() { this.x += this.vx; this.y += this.vy; if(this.x < 0 || this.x > width) this.vx *= -1; if(this.y < 0 || this.y > height) this.vy *= -1; }
+            draw() { ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI*2); ctx.fillStyle = 'rgba(6,182,212,0.3)'; ctx.fill(); }
+        }
+        function initParticles() { particles = []; for(let i=0; i<60; i++) particles.push(new Particle()); }
+        function animate() {
+            ctx.clearRect(0,0,width,height); particles.forEach(p => { p.update(); p.draw(); });
+            for(let i=0; i<particles.length; i++){
+                for(let j=i+1; j<particles.length; j++){
+                    let dx = particles[i].x - particles[j].x; let dy = particles[i].y - particles[j].y; let dist = Math.sqrt(dx*dx + dy*dy);
+                    if(dist < 120) { ctx.beginPath(); ctx.strokeStyle = `rgba(6,182,212,${0.15 - dist/120})`; ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y); ctx.stroke(); }
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+        window.addEventListener('resize', resize); resize(); animate();
+        updateSlideCount();
+    </script>
+</body>
+</html>
